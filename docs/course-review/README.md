@@ -20,6 +20,24 @@
 
 [Episodes 278 and 279](strategy-278-279.md) connect the foundation lessons to the instructor's trend and pullback method. The worked examples distinguish the larger direction, a developing correction and a possible entry. The application recording also includes a participant's alternative entry.
 
+## First historical feature review
+
+I marked three MNQ chart windows before looking at replay output, then checked the marks against exact candle values. Several visually convincing engulfing examples missed full body containment by a tick. One apparent high was an outside bar that needed background judgment. The software preserves the strict body test and leaves that outside-bar decision open. These visual marks are review examples without an instructor answer key.
+
+One reproducible omission affected Chapter 7. Watching only the latest pivot on each side dropped 91 of 275 first crossings of confirmed levels in the three sessions. The replay now tracks each source to its own first strict crossing. Independent calculations found all 275 crossings after the change and another 329 across four additional sessions. A single candle can cross multiple levels.
+
+| Check across seven sessions, 5m and 30m | Observations matched against separately calculated project rules |
+|---|---:|
+| Isolated points | 715 |
+| Short / medium / long vertices | 395 / 56 / 6 |
+| Body engulfs including same-bar extreme test | 337 |
+| First crossings / subsequent closes | 604 / 1,791 |
+| MACD crossovers / completed comparisons | 138 / 46 |
+
+The comparison used a separate aggregation of the private minute export, including 1,932 five-minute and 322 half-hour bars. The two timeframes overlap. Across three intraday windows I also checked 252 successive five-minute closes and 42 newly completed half-hours for changing swing interpretations, pullbacks, structural crossings, open gaps, the selected medium defence and indicator timing. Repeated readings of the same move are dependent.
+
+**Still open.** The checks verify mechanical observations. The four latest pivots can describe sloping lines while the larger chart appears balanced. Range and channel validation still needs independent contact and rejection evidence. A structural shift alone cannot confirm a reversal. Completed MACD runs can miss the instructor's choice of swing. Signal quality, entry validity and exit policy remain separate decisions. The sample includes very few long vertices and provides no profitability estimate.
+
 ## How the lessons fit together
 
 Consider a large rising candle near the upper edge of a possible range.

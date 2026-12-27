@@ -47,6 +47,30 @@ const averageColors={ema21:"#007b80",ema55:"#b47100",ema144:"#8752b4"};
 const pct=v=>Math.round(v*100)+"%";
 const valueOfLine=v=>v==null?"—":price(v);
 
+// Read the recorded first crossing, even if another pivot formed in between.
+function levelTrace(f,i) {
+  const pivot=f.isolated.find(p=>p.index===i);
+  if(!pivot) return null;
+  const gap=f.gaps.find(j=>j>i);
+  const end=gap??f.bars.length;
+  const time=j=>f.bars[j].time.slice(11,16);
+  const title=(pivot.kind==="high"?"Resistance ":"Support ")+price(pivot.price)+
+    " · Confirmed by "+time(i+1)+" bar";
+  for(let j=i+2;j<end;j++) {
+    const event=f.candle[j].breaks.find(b=>b.source===i);
+    if(!event) continue;
+    const closes=[];
+    for(let k=j+1;k<Math.min(end,j+4);k++) {
+      const update=f.candle[k].follow.find(b=>b.source===i);
+      if(update) closes.push("+"+update.bars_since+(update.beyond?" beyond":" on or inside"));
+    }
+    return {pivot,end:j,text:title+" · First cross "+time(j)+" UTC"+
+      (event.closed_beyond?" closed beyond":" wick only")+
+      (closes.length?" · Later closes "+closes.join(", "):"")};
+  }
+  return {pivot,end:end-1,text:title+(gap?" · Uncrossed before gap":" · Uncrossed so far")};
+}
+
 function evidence(f,i) {
   const c=f.candle[i], m=f.indicators[i], g=c.geometry;
   const shape=[c.side+" body "+pct(g.body_ratio), "upper wick "+pct(g.upper_wick_ratio),
@@ -60,29 +84,37 @@ function evidence(f,i) {
   if(c.after_engulf) {
     const e=c.after_engulf;
     facts.push("After engulf · "+(e.aligned?"aligned body":"unaligned body")+
-      (e.crossed?" with extreme break":" without extreme break"));
+      (e.closed_beyond?" closed beyond prior extreme":e.crossed?" pierced prior extreme":" without extreme break"));
   }
   if(c.confirmed) facts.push("Confirmed "+c.confirmed+" from prior bar");
   for(const [role,p] of Object.entries(c.prior_levels))
     facts.push("Prior "+role+" "+price(p.price)+(p.broken!=null?" (crossed)":""));
-  for(const e of c.breaks)
-    facts.push("First "+e.role+" break · "+(e.closed_beyond?"closed beyond":"pierce only"));
-  if(c.breaks.length>1) facts.push("Crossing order unknown");
-  for(const e of c.follow)
-    facts.push(e.role+" "+price(e.price)+" +"+e.bars_since+" · "+(e.beyond?"closed beyond":"no close beyond"));
   if($("imbalances").checked) {
     for(const z of f.zones.filter(z=>z.index===i))
       facts.push(z.kind+" open at cursor "+price(z.lower)+"–"+price(z.upper));
   }
   const panel=$("evidence");
   panel.replaceChildren();
-  function add(text) {
+  function add(text,kind) {
     const line=document.createElement("span");
+    if(kind) line.className=kind;
     line.textContent=text;
     panel.append(line);
   }
   add(shape.join(" · "));
+  if(pinned===i) {
+    const trace=levelTrace(f,i);
+    if(trace) add(trace.text,"trace");
+  }
   if(facts.length) add(facts.join(" · "));
+  const level=e=>e.role+" "+price(e.price)+" ("+f.bars[e.source].time.slice(11,16)+")";
+  if(c.breaks.length) {
+    const both=new Set(c.breaks.map(e=>e.role)).size>1;
+    add("First cross · "+c.breaks.map(e=>level(e)+(e.closed_beyond?" closed beyond":" wick only")).join(" / ")+
+      (both?" · Crossing order unknown":""),"trace");
+  }
+  if(c.follow.length) add("Later closes · "+c.follow.map(e=>level(e)+" +"+e.bars_since+
+    (e.beyond?" beyond":" on or inside")).join(" / "));
   if($("averages").checked) {
     const line=document.createElement("span");
     for(const [key,color] of Object.entries(averageColors)) {
@@ -101,7 +133,10 @@ function evidence(f,i) {
   if(m.comparison && $("macd").checked) {
     const x=m.comparison;
     add("New "+x.side+" across completed MACD runs · "+price(x.previous.price)+" → "+price(x.current.price)+
-      (x.weaker.length?" · Weaker "+x.weaker.join(", "):" · No weakening")+" · Comparison only");
+      (x.weaker.length?" · Weaker "+x.weaker.join(", "):" · No weakening")+" · Comparison only","comparison");
+    const at=j=>f.bars[j].time.slice(11,16);
+    const pair=w=>"Price at "+at(w.price_bar)+" / DIF "+price(w.dif)+" at "+at(w.dif_bar);
+    add(pair(x.previous)+" → "+pair(x.current)+" UTC");
   }
 }
 
@@ -134,7 +169,7 @@ function inspect(i) {
       notes.push(layer.parentElement.textContent+" "+p.kind+" "+price(p.price)+basis);
     }
   }
-  const msg = notes.join(" / ") || (pinned == null ? "Click a candle to inspect or flag a feature." : "No selected feature here. Click again to clear.");
+  const msg = notes.join(" / ") || (pinned == null ? "Click a candle to inspect or flag a feature." : "Candle pinned. Click again to clear.");
   $("explanation").textContent = pinned == null ? msg : b.time.slice(11,16)+" UTC · "+msg;
 }
 
@@ -169,14 +204,23 @@ function oscillator(f,start,x,dx,right) {
       (m.comparison?.weaker.length?"#8b50c6":"#25364c")+'"><title>DIF cross '+m.cross+'</title></circle>';
   }
   if(pinned!=null) html+='<path d="M'+x(pinned)+',0v'+mid*2+'" stroke="#778baa" stroke-dasharray="4 3"/>';
+  for(const w of pinnedWaves(f)) {
+    if(w.dif_bar>=start) html+='<circle cx="'+x(w.dif_bar)+'" cy="'+y(w.dif)+
+      '" r="5" fill="none" stroke="#8b50c6" stroke-width="2"/>';
+  }
   svg.innerHTML=html+plotLines(f,start,x,y,{dif:"#2358dd",dea:"#cc7400"});
+}
+
+function pinnedWaves(f) {
+  const pair=$("macd").checked && f.indicators[pinned]?.comparison;
+  return pair?[pair.previous,pair.current]:[];
 }
 
 // Clip the display only after recognition has run on the entire revealed prefix.
 function chart(svg, f, mini=false) {
   const W=svg.clientWidth, H=svg.clientHeight;
-  if (!W || !H) return;
   const left=mini?4:16, right=W-(mini?4:76), top=mini?7:24, bottom=H-(mini?7:34);
+  if (right<=left || bottom<=top) return;
   const end=f.bars.length, start=Math.max(0,end-(mini?42:zoom)), bars=f.bars.slice(start);
   if (!end) {
     svg.innerHTML='<text x="5%" y="50%" fill="#63758c" font-size="13">Waiting for complete bars</text>';
@@ -211,7 +255,15 @@ function chart(svg, f, mini=false) {
       line(x(i),top,x(i),bottom,"#f0f3f8");
       label(Math.max(24,x(i)),H-10,f.bars[i].time.slice(11,16));
     }
-    if(pinned!=null) line(x(pinned),top,x(pinned),bottom,"#778baa","4 3");
+    if(pinned!=null) {
+      line(x(pinned),top,x(pinned),bottom,"#778baa","4 3");
+      const trace=levelTrace(f,pinned);
+      if(trace) {
+        const py=y(trace.pivot.price);
+        line(x(pinned+1),py,x(trace.end),py,"#365778","5 3");
+        html+='<circle cx="'+x(trace.end)+'" cy="'+py+'" r="3" fill="#365778"/>';
+      }
+    }
     if($("imbalances").checked) for(const z of f.zones) {
       if(z.lower>high || z.upper<low) continue;
       const from=x(Math.max(start,z.index)), y1=y(Math.min(high,z.upper));
@@ -247,6 +299,10 @@ function chart(svg, f, mini=false) {
     }
   }
   if(!mini) {
+    for(const w of pinnedWaves(f)) {
+      if(w.price_bar>=start) html+='<circle cx="'+x(w.price_bar)+'" cy="'+y(w.price)+
+        '" r="7" fill="none" stroke="#8b50c6" stroke-width="2"/>';
+    }
     if(reference) {
       const py=y(reference.price);
       // Mark the source pivot and today's reference separately. A full line
@@ -520,4 +576,10 @@ $("play").onclick=()=>{
   timer=setInterval(()=>run(()=>load(data.cursor+1)),700);
 };
 window.addEventListener("resize",draw);
-run(()=>load());
+run(async()=>{
+  const cursor=Number(new URLSearchParams(location.search).get("cursor"));
+  await load();
+  if(data && !monitorTimer && Number.isInteger(cursor) && cursor!==data.cursor &&
+     cursor>=Number($("seek").min) && cursor<=data.total)
+    await load(cursor);
+});

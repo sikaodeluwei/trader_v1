@@ -32,18 +32,23 @@ class Wave:
     dif: float
     peak: float
     area: float
+    price_bar: int
+    dif_bar: int
 
 
 def _wave(bars, values, start, end, sign):
     """Measure one finished run. The closing crossover belongs to the new run."""
     run = values[start:end]
     extreme = max if sign > 0 else min
+    prices = [b.candle.high if sign > 0 else b.candle.low for b in bars[start:end]]
+    price_at = extreme(range(len(run)), key=prices.__getitem__)
+    dif_at = extreme(range(len(run)), key=lambda i: run[i]["dif"])
     return Wave(
         bars[start].index, bars[end - 1].index,
-        extreme(b.candle.high if sign > 0 else b.candle.low for b in bars[start:end]),
-        extreme(v["dif"] for v in run),
+        prices[price_at], run[dif_at]["dif"],
         max(abs(v["hist"]) for v in run),
         fsum(abs(v["hist"]) for v in run),
+        bars[start + price_at].index, bars[start + dif_at].index,
     )
 
 
@@ -120,6 +125,9 @@ def candle_evidence(analysis: OfflineMarketAnalysis):
                      for r in analysis.hierarchy.isolated.recognitions}
     readings = []
     levels = {}
+    # A newly confirmed resistance cannot be higher than an unbroken one.
+    # The reverse holds for support. Each source enters and leaves once.
+    unbroken = {"resistance": [], "support": []}
     watching = []
     for i, bar in enumerate(bars):
         current = bar.candle
@@ -135,18 +143,24 @@ def candle_evidence(analysis: OfflineMarketAnalysis):
         ]
         watching = [event for event in watching if bar.index - event["bar"] < 3]
         row["breaks"] = []
-        for role, level in levels.items():
-            line = level["price"]
+        for role, stack in unbroken.items():
             upper = role == "resistance"
-            crossed = current.high > line if upper else current.low < line
-            if crossed and "broken" not in level:
-                event = dict(bar=bar.index, role=role, price=line, source=level["index"],
+            while stack:
+                level = stack[-1]
+                line = level.price
+                crossed = current.high > line if upper else current.low < line
+                if not crossed:
+                    break
+                stack.pop()
+                event = dict(bar=bar.index, role=role, price=line, source=level.source_index,
                              closed_beyond=current.close > line if upper else current.close < line)
                 row["breaks"].append(event)
                 watching.append(event)
-                levels[role] = dict(level, broken=bar.index)
+                if levels[role]["index"] == level.source_index:
+                    levels[role] = dict(levels[role], broken=bar.index)
         if bar.index in confirmations:
             level = confirmations[bar.index]
+            unbroken[level.kind.value].append(level)
             levels[level.kind.value] = dict(price=level.price, index=level.source_index,
                                             confirmed=bar.index)
             row["confirmed"] = level.kind.value

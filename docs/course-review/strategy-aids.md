@@ -100,7 +100,7 @@ At each replay close, D marks the latest eligible medium pivot known so far. The
 
 The candle inspector measures bodies, wicks, closing position and coverage by the union of the two prior ranges. Opposite non-doji bodies with full containment and at least one expanded edge define the displayed E marker. A strict directional break is a separate flag. Raw same-bar and next-bar facts do not settle signal validity or first/second attempt identity.
 
-For a first break of the most recently confirmed isolated support or resistance, track the original level for three later closes. These are observations for Chapter 7, without an automatic strength grade. Open gaps and three-bar imbalances use the Chapter 8 geometry at the current cursor.
+Track the first strict crossing of each confirmed isolated support or resistance within an uninterrupted sequence. The latest pivot remains useful context. Earlier unbroken pivots keep their own source, first crossing and up to three later closes. Equal-price sources can refer to the same market event. These are observations for Chapter 7, without an automatic strength grade. Open gaps and three-bar imbalances use the Chapter 8 geometry at the current cursor.
 
 The [standard 12/26/9 implementation](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/macd-moving-average-convergence-divergence-oscillator) is an engineering baseline. Seed each EMA with a full simple mean. DIF starts on bar 26, DEA and the histogram on bar 34. EMA21/55/144 come from Episode 278. The chart omits values before warm-up and restarts after missing bars, including session breaks. This can leave long averages unavailable on the 30-minute chart.
 

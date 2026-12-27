@@ -77,6 +77,24 @@ def test_dual_break_has_no_invented_order_and_follows_original_levels():
     assert all(e["bar"] != 5 for e in r[9]["follow"])
 
 
+@pytest.mark.parametrize("sign", [1, -1])
+def test_first_crossings_keep_older_levels_and_independent_follow_through(sign):
+    def bar(price):
+        p = 20 + sign * price
+        return p, p + .25, p - .25, p
+
+    # Resistance at 10, 8 and 6 (or mirrored supports). A touch of 10
+    # crosses both inner levels, then the next candle clears the outer one.
+    rows = [bar(p) for p in (4, 10, 3, 8, 4, 6, 5, 10, 11, 7, 9, 12)]
+    readings = chart(*rows)["candle"]
+    assert {b["source"] for b in readings[7]["breaks"]} == {3, 5}
+    assert [b["source"] for b in readings[8]["breaks"]] == [1]
+    assert {(b["source"], b["beyond"]) for b in readings[9]["follow"]} == {
+        (1, False), (3, False), (5, True)}
+    assert [b["source"] for b in readings[11]["follow"]] == [1]
+    assert chart(*rows[:8])["candle"] == readings[:8]
+
+
 def test_macd_mean_seed_linear_prices_and_independent_restart():
     # A ramp of one point per bar has a 7-point difference in SMA seed lags.
     rows = [(i, i + 1, i - 1, i) for i in range(1, 146)]
@@ -100,7 +118,7 @@ def test_macd_mean_seed_linear_prices_and_independent_restart():
 def test_compare_completed_runs_only_after_opposite_cross(sign):
     # First run has no left boundary. Touching DEA in run two must not split it.
     hist = [-1, 3, 0, 2, -1, 1, 1, -1]
-    prices = [10, 12, 11, 10, 9, 13, 12, 10]
+    prices = [10, 12, 11, 10, 9, 12, 13, 10]
     bars = [SimpleNamespace(index=i, candle=SimpleNamespace(high=v * sign, low=v * sign))
             for i, v in enumerate(prices)]
     values = [dict(hist=v * sign, dif=d * sign)
@@ -111,7 +129,11 @@ def test_compare_completed_runs_only_after_opposite_cross(sign):
     result = values[-1]["comparison"]
     assert result["weaker"] == ["peak", "area"]
     assert result["previous"]["area"] == 5
+    assert result["previous"]["price_bar"] == 1
+    assert result["previous"]["dif_bar"] == 1
     assert result["current"]["price"] == 13 * sign
+    assert result["current"]["price_bar"] == 6
+    assert result["current"]["dif_bar"] == 5
 
 
 def test_mnq_file_uses_utc_close_and_cannot_create_mes_trades(tmp_path):
