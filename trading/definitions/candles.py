@@ -7,6 +7,7 @@ deferred until the fuzzy shapes have been calibrated.
 
 from dataclasses import dataclass
 from enum import Enum
+from math import isfinite
 
 
 @dataclass
@@ -17,6 +18,15 @@ class Candle:
     high: float
     low: float
     close: float
+
+
+def validate_ohlc(candle: Candle) -> None:
+    """Reject missing prices and impossible wick bounds before comparisons."""
+    if not all(isfinite(p) for p in (candle.open, candle.high, candle.low, candle.close)):
+        raise ValueError("OHLC prices must be finite")
+    if not (candle.low <= candle.open <= candle.high
+            and candle.low <= candle.close <= candle.high):
+        raise ValueError("OHLC body outside candle range")
 
 
 @dataclass

@@ -110,6 +110,10 @@ comparison, which remain documented course examples.
 
 [Lesson 4](course-review/chapter-3.md) connects earlier observations to examples of failed breakouts, decision-time boundaries and order management. Entry, exit and risk policies remain open.
 
+### Chapters 4–9 · Context and conditional assessments
+
+The [course record](course-review/README.md) connects channels and patterns with pullbacks, breakouts, momentum and reversals. The new definitions are standalone offline calculations. They require selected inputs and do not change the canonical structure or drive orders. Only geometric price gaps are detected directly from unlabelled candles in this group.
+
 ## Offline market-structure analyzer
 
 The offline analyzer accepts 1–250 closed candles, preserves their supplied chronological order, and carries generic instrument and timeframe metadata without assigning a structural level from the timeframe.
@@ -169,6 +173,9 @@ These boundaries are deliberate: the repository records approved course behavior
 | `trading/definitions/sms_structure.py` | Explicit SMS evaluation |
 | `trading/definitions/trading_ranges.py` | Explicit Chapter 3 range annotations and conditional formation evidence |
 | `trading/definitions/trading_range_levels.py` | Conditional range scale on a caller-selected chart using supplied MACD evidence |
+| `trading/definitions/double_doji.py` | Check an annotated cluster and completed breakout bar against 6.3 |
+| `trading/definitions/breakouts.py` | Grade breakout action and strength separately using 7.1 |
+| `trading/definitions/momentum.py` | Detect open intervals through the supplied window end and score explicit momentum evidence |
 | `trading/analysis/` | Offline candle, isolated-point, hierarchy, selected-segment, BMS/SMS, and trend-anchor composition |
 | `trading/validation/` | Frozen ground-truth models, deterministic comparison, scoring, and diagnostics |
 | `trading/data/` | Generic market-data models, intrabar grouping, tick CSV loading, and OHLC CSV loading |
@@ -198,9 +205,12 @@ These boundaries are deliberate: the repository records approved course behavior
 | Chapter 3 Lesson 2 | Source-reviewed characteristics and interpretation; documentation only |
 | Chapter 3 Lesson 3 | Single-chart, explicit MACD range-scale assessment |
 | Chapter 3 Lesson 4 | Trading examples and limitations recorded |
+| Chapters 4–5 | Channel and pattern evidence, discrepancies and provisional interpretations recorded |
+| Chapters 6–8 | Conditional double-doji, breakout and momentum checks plus unfilled price zones |
+| Chapter 9 | Reversal evidence and inside-move alternatives compared with Chapter 2 |
 | Strategy and execution | Not implemented |
 
-The Chapter 2 scientific checkpoint is historical. The ordered-crossing change and Chapter 3 work have not been evaluated against the withheld cohort.
+The Chapter 2 scientific checkpoint is historical. Later changes have not been evaluated against the withheld cohort.
 
 ## Testing
 

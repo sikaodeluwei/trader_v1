@@ -1,10 +1,12 @@
 # Trading System V1
 
-[Course review through Chapter 3 Lesson 4](docs/course-review/README.md) · [Project overview](docs/PROJECT_OVERVIEW.md) · [Glossary](CONTEXT.md)
+[Course review through Chapter 9 Lesson 4](docs/course-review/README.md) · [Project overview](docs/PROJECT_OVERVIEW.md) · [Glossary](CONTEXT.md)
 
 The goal is a profitable automated system based on the instructor's strategy. This branch provides offline foundations. It has no automated trading strategy, broker connection or demonstrated trading edge.
 
-The review covers 15 lessons. It preserves the approved Chapter 2 structure rules and distinguishes them from the instructor's creator-break method. BMS and SMS now use supplied ordered prices when both boundaries break in one observation. With OHLC alone the order remains unknown. Chapter 3 checks explicit range annotations and assesses the relative scale of a supplied range using qualified MACD returns. It does not locate ranges automatically.
+The review covers 42 numbered lessons. It preserves the approved Chapter 2 structure rules and distinguishes them from the instructor's creator-break method. BMS and SMS use supplied ordered prices when both boundaries break in one observation. With OHLC alone the order remains unknown. Chapter 3 checks explicit range annotations and assesses the relative scale of a supplied range using qualified MACD returns.
+
+Chapters 4–9 add annotated examples of channels, patterns, pullbacks, breakouts, momentum and reversals. The offline definitions check supplied double-doji evidence, score breakout and momentum annotations, and locate unfilled two-bar and three-bar price gaps. Selecting the trend, judging line quality and interpreting the surrounding market still require explicit input.
 
 ## Historical Chapter 2 checkpoint
 

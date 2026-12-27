@@ -1,12 +1,18 @@
 # Trading System V1 · Course review
 
-**Current position:** all 15 numbered recordings through Chapter 3 Lesson 4 have a review record. The next numbered video is Chapter 4 Lesson 1. The original follow-up classes 1501, 1502 and 1503 were referenced but were not among these recordings.
+**Current position.** All 42 numbered lessons through Chapter 9 Lesson 4 have a review record. The 1501–1509 follow-up classes are absent from this set. Lesson 9.4 at 22:00–22:35 points to 1509 for further examples.
 
 | Review | Key question | What the software can do |
 |---|---|---|
 | [1 · Candle basics](chapter-1.md) | What price evidence survives aggregation? | Measure a candle, preserve an observed path, interpret a supplied shape, recognize strict and right-inside turns. |
 | [2 · Market structure](chapter-2.md) | Which break occurred first, and on whose line? | Build three deterministic levels and evaluate caller-selected contexts. The approved rules in 2.5–2.7 depart from the instructor's examples. |
 | [3 · Trading ranges](chapter-3.md) | What was known about this box when the decision was made? | Check supplied reactions and evaluate supplied MACD returns inside a time window. Lesson 3.4 adds decision examples and remaining questions. |
+| [4 · Channels](chapter-4.md) | Which line broke and which trend might reverse? | Geometry and momentum reviewed. The spoken width conflict in 4.2 is recorded. |
+| [5 · Other patterns](chapter-5.md) | Has the pattern completed or could the same drawing still change? | Examples and counterexamples recorded. No automatic shape recognition. |
+| [6 · Pullbacks](chapter-6.md) | Is this one counter-leg on the selected level? | Check [double-doji evidence](../../trading/definitions/double_doji.py) on a supplied correction. |
+| [7 · Breakouts](chapter-7.md) | What was visible at the crossing and what required later bars? | [Score the annotated action and strength separately](../../trading/definitions/breakouts.py). |
+| [8 · Momentum](chapter-8.md) | Did the selected leg make sustained progress? | [Find unfilled price intervals and score supplied judgments](../../trading/definitions/momentum.py). |
+| [9 · Reversals](chapter-9.md) | Which level or timeframe changed direction? | Compare the reversal examples with the existing SMS evaluator and the approved Chapter 2 exceptions. |
 
 ## How the lessons fit together
 
@@ -17,6 +23,9 @@ Consider a large rising candle near the upper edge of a possible range.
 3. **2.5–2.8.** Name the structural level and the rule used to promote a point. A turn can exist on the short line and disappear on the intermediate one. Keep the decision-time picture separate from the final simplified drawing.
 4. **3.1–3.3.** Separate a visit from a failed attempt. Check what box was justified at that time. Project its actual interval onto the indicator rather than moving an endpoint to capture a convenient return.
 5. **3.4.** A burst through the top might be a temporary absence of opposition. A subsequent pullback and a failed escape have different meanings. The candle, the break and the range each answer only part of the question. No order follows from this example.
+6. **4–6.** If the rise is correcting a larger decline, check whether reactions support a rising channel. A potential flag may develop into a more complex correction. A group of small candles in congestion fails the simple-pullback premise of 6.3.
+7. **7–8.** Record the crossing and the close. Update follow-through only as later bars become available. Compare open gaps and overlap in the chosen leg. Do not use a later fill to remove a gap from an earlier assessment.
+8. **9.** Test a reversal claim against the specified trend, defence and timeframe. A small reversal may be part of the larger pullback. Keep the instructor's inside-move interpretation separate from the project hierarchy.
 
 ## Authority and project direction
 
@@ -27,10 +36,10 @@ Consider a large rising candle near the upper edge of a possible range.
 
 ## Evidence and limits
 
-The review used the 15 primary recordings, totalling about 4 h 50 min 29 s. All decoded to the end locally. The review used distributed samples and closer chart inspections, selected Mandarin audio passages in every lesson and supporting transcript excerpts. Timestamps are approximate navigation points. Decoding checks media access. It does not imply continuous human-style viewing or a word-by-word transcript audit. Earlier specifications and published results were available during review, so this was not a blind experiment.
+The 42 primary recordings total about 13 h 53 min 09 s. All decoded to the end locally. The review used distributed samples and closer chart inspections, selected Mandarin audio passages in every lesson and supporting transcript excerpts where available. Timestamps are approximate navigation points. Decoding checks media access. It does not imply continuous viewing or a word-by-word transcript audit. Earlier specifications and published results were available during review, so this was not a blind experiment.
 
-The two extra Chapter 2 Part 6 clips have durations that sum to the full lesson. Audio samples near the start, middle and end of each align with the corresponding half of the full recording. The full version was used. Chapter 4 texts alone do not count as video reviews. No course media, raw transcripts, market exports or private evidence belong in this record.
+The two extra Chapter 2 Part 6 clips have durations that sum to the full lesson. Audio samples near the start, middle and end of each align with the corresponding half of the full recording. The full version was used. The Chapter 4 video review supersedes the text-only notes. No course media, raw transcripts, market exports or private evidence belong in this record.
 
 **Verification limits.** The five homework inputs, the 16 labelled examples, synthetic turning points, structural counterexamples, ordered crossings and conditional range examples exercise different claims. They cannot establish accuracy on unseen charts. The earlier 812-group historical comparison applies to its frozen checkpoint and has not been rerun against these changes.
 
-**For the next lesson.** Review the video before consulting the existing interpretation where possible. Record the rule, chart reasoning, exceptions, timestamps, affected earlier conclusions and a representative counterexample. Reserve fresh examples for testing subjective decisions. In the channel lesson, check where a tilted trading range becomes a channel and how that affects the management example in 3.4 at 11:55. Keep any rule the new lesson does not settle open.
+**For the next lesson.** Keep the 4.2 width contradiction, the denominator and mixed gaps in 8.7, and the two defences in 9.1 open for follow-up. Record chart reasoning, exceptions, timestamps and affected earlier conclusions. Reserve fresh examples for testing subjective decisions. The [worked checks](../../tests/test_course_assessments.py) reproduce lesson arithmetic from annotations and exercise price geometry using synthetic bars.
