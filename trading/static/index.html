@@ -42,6 +42,7 @@
         <label><input type="checkbox" id="imbalances">Open gaps</label>
         <label><input type="checkbox" id="boundaries" checked>Ranges &amp; channels</label>
         <label><input type="checkbox" id="signals">Signal tests</label>
+        <label><input type="checkbox" id="selectedMoves">Strategy legs</label>
       </div>
       <div id="ohlc"></div>
       <svg id="chart" role="img" aria-label="Candles with selected feature layers"></svg>
@@ -80,6 +81,17 @@
         <svg id="overview" role="img" aria-label="Completed 30-minute bars"></svg>
         <div class="row status">5m execution <b id="child"></b></div>
         <p>Based on the last four short-term swings on each chart. A direction alone gives no entry signal.</p>
+      </article>
+      <article class="panel" id="strategy">
+        <div class="row status"><h2>Strategy</h2><b id="route"></b></div>
+        <small>Episodes 278–279 · Provisional</small>
+        <p id="why"></p>
+        <div id="moves"></div>
+        <p id="levels" hidden></p>
+        <button id="assessSetup" class="primary" hidden>Assess setup</button>
+        <p id="decision" role="status" hidden></p>
+        <button id="nextTrigger" hidden>Next trigger</button>
+        <button id="studyReport" hidden>Study · reveals later outcomes</button>
       </article>
       <article class="panel">
         <div class="row status" id="reviewTitle"><h2 id="reviewFrame">Swing review</h2>
@@ -131,6 +143,27 @@
   </div>
   <textarea id="comment" maxlength="500" rows="3" placeholder="What should appear here?" aria-label="Review note"></textarea>
   <div class="actions row"><button id="cancel">Cancel</button><button class="primary" id="save">Save review</button></div>
+</dialog>
+<dialog id="strategyForm">
+  <h2>Assess setup</h2>
+  <p id="setupTime"></p>
+  <p>Leave uncertain answers blank. A candidate is for review only.</p>
+  <form id="checklist">
+    <div id="fields"></div>
+    <textarea id="basis" required maxlength="500" rows="2" placeholder="What supports your reading?" aria-label="Setup reasoning"></textarea>
+    <p id="setupError" role="alert"></p>
+    <div class="actions row"><button type="button" id="dismiss">Cancel</button><button class="primary" id="submitSetup">Save assessment</button></div>
+  </form>
+</dialog>
+<dialog id="report">
+  <div class="row status"><h2>Historical study</h2><button id="dismissReport">Close</button></div>
+  <p id="totals"></p>
+  <p id="verdicts"></p>
+  <p id="outcomes"></p>
+  <p id="screenedOutcomes"></p>
+  <p>One hypothetical unit per tracked signal, next open to signal stop or T1. Unreviewed triggers. Includes no costs. Select a time to replay the decision.</p>
+  <div class="row"><label>Show <select id="caseFilter"><option value="cases">All tracked outcomes</option><option value="screened">Parent checks only</option><option value="notes">Chart notes</option><option value="triggers">All triggers</option></select></label></div>
+  <div id="caseList"></div>
 </dialog>
 </body>
 </html>

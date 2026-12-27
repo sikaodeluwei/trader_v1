@@ -97,6 +97,19 @@ textarea {display:block;width:100%;resize:vertical;padding:10px 12px;border-radi
 dialog {width:min(420px,95vw);padding:24px;color:var(--ink)}
 dialog::backdrop {background:#16224055}
 dialog select {margin-top:15px;flex:1;min-width:0}
+#strategy button {margin-top:12px;width:100%}
+#route,#fields label {text-transform:capitalize}
+#moves .record {font-size:13px;padding-top:10px;margin-top:10px}
+#moves p {margin:2px 0}
+#strategyForm,#report {overflow:auto;max-height:90vh}
+#fields label {display:grid;grid-template-columns:2fr 3fr;margin-top:8px}
+#fields select {margin:0;text-transform:none;padding:6px}
+#setupError {color:var(--down)}
+#report {width:min(650px,95vw)}
+#report a {color:var(--blue);font-weight:600}
+#caseList {margin-top:12px;max-height:42vh;overflow:auto}
+#caseList .record {margin-top:0;padding:10px 0}
+#outcomes,#screenedOutcomes,#decision {color:var(--ink);font-weight:600}
 #log article {margin-bottom:18px}
 .record {border-top:1px solid var(--line);padding:15px 0 0;margin-top:15px;overflow-wrap:anywhere}
 .record p {margin:5px 0}

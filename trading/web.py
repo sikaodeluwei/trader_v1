@@ -12,6 +12,7 @@ from trading.analysis.swing_review import defence_study
 from trading.data.ninjatrader import NinjaChart, mnq_history
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
 from trading.journal import Journal
+from trading.strategy import QUESTIONS, meets_parent_checks
 
 
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -27,7 +28,32 @@ def _with_study(snapshot, selection):
     return snapshot
 
 
-def server(replay: Replay | NinjaChart, journal: Journal, port=8765):
+def _report(replay, directory):
+    if isinstance(replay, NinjaChart):
+        raise ValueError("Historical studies require a replay.")
+    summary = json.loads((directory / "summary.json").read_text(encoding="utf8"))
+    if summary["dataset"] != replay.dataset:
+        raise ValueError("Study belongs to a different replay.")
+    cases = json.loads((directory / "study.json").read_text(encoding="utf8"))
+    screened = json.loads((directory / "parent-checks.json").read_text(encoding="utf8"))
+    reviews = {}
+    path = directory / "assessments.json"
+    if path.exists():
+        notes = json.loads(path.read_text(encoding="utf8"))
+        if notes["dataset"] != replay.dataset:
+            raise ValueError("Assessments belong to a different replay.")
+        reviews = {r["cursor"]: r for r in notes["reviews"]}
+    with (directory / "decisions.jsonl").open(encoding="utf8") as stream:
+        triggers = [dict(cursor=r["cursor"], as_of=r["as_of"], bias=r["bias"],
+                         screen=r["screen"], provisional=r["provisional"], eligible=meets_parent_checks(r),
+                         review=reviews.get(r["cursor"]))
+                    for r in map(json.loads, stream) if r["status"] == "review"]
+    return dict(summary=summary, cases=cases, screened=screened, triggers=triggers)
+
+
+def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None):
+    report = _report(replay, study) if study else None
+
     class Handler(BaseHTTPRequestHandler):
         def respond(self, body, status=200, mime="application/json"):
             if mime == "application/json":
@@ -56,6 +82,17 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765):
                 return self.respond((Path(__file__).parent / "static" / name).read_bytes(), mime=mime)
             if url.path == "/journal":
                 return self.respond(journal.history())
+            if url.path == "/questions":
+                return self.respond(QUESTIONS)
+            if url.path == "/study" and report is not None:
+                return self.respond(report)
+            if url.path == "/next-trigger" and report is not None:
+                try:
+                    cursor = int(parse_qs(url.query).get("cursor", [""])[0])
+                except ValueError:
+                    return self.respond({"error": "Expected a replay cursor."}, 400)
+                return self.respond(next((r["cursor"] for r in report["triggers"]
+                                          if r["cursor"] > cursor), None))
             if url.path == "/snapshot":
                 if isinstance(replay, NinjaChart):
                     return self.respond(replay.latest(datetime.now(timezone.utc)))
@@ -63,7 +100,9 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765):
                     params = parse_qs(url.query)
                     cursor = int(params.get("cursor", [min(210, len(replay.bars))])[0])
                     selection = json.loads(params["study"][0]) if "study" in params else None
-                    return self.respond(_with_study(replay.snapshot(cursor), selection))
+                    snapshot = _with_study(replay.snapshot(cursor), selection)
+                    snapshot["history_available"] = report is not None
+                    return self.respond(snapshot)
                 except ValueError as error:
                     return self.respond({"error": str(error)}, 400)
             self.send_error(404)
@@ -97,6 +136,7 @@ def main():
     source.add_argument("--mnq-history", type=Path, help="Review a local MNQ Last minute export")
     parser.add_argument("--db", type=Path, default=Path.home() / ".trader-v1" / "journal.sqlite3")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--study", type=Path, help="Attach a matching trading.history directory")
     args = parser.parse_args()
     if args.mnq_history:
         replay = Replay(mnq_history(args.mnq_history), synthetic=False, instrument="MNQ")
@@ -109,7 +149,7 @@ def main():
         bars = (load_ohlc_market_window(args.csv, instrument="MES", timeframe="5m").candles
                 if args.csv else example_bars())
         replay = Replay(bars, synthetic=args.csv is None)
-    with server(replay, Journal(args.db), args.port) as http:
+    with server(replay, Journal(args.db), args.port, args.study) as http:
         print(f"{replay.source} at http://127.0.0.1:{http.server_port}/", flush=True)
         http.serve_forever()
 

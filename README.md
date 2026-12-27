@@ -32,6 +32,22 @@ See the [supporting lesson review](docs/course-review/strategy-aids.md) for time
 - **Signal tests** shows dots for possible signal candles and plus signs for aligned closes beyond a tested extreme. Inspect a bar to see the same-bar or next-bar result, including failed, delayed and wick-only tests. These marks do not authorise a trade.
 - Open **Needs judgment** at the replay close. Choose **Assess**, record Supported, Rejected or Unclear and give a reason. The journal saves the engine evidence and timeframe context with that assessment. Rewind to assess an earlier close. Human assessments leave the detector unchanged. The open questions are also available in each snapshot's `review` list for future AI review. No external model runs.
 
+## Replay the instructor's strategy
+
+The [Episodes 278–279 checklist](docs/course-review/strategy-278-279.md) uses completed 30m and 5m bars. Select **Strategy legs** to shade the proposed parent on 30m or the opposing correction on 5m. The purple dashed line shows the move's medium defence when visible. On a trigger the 5m view also marks the signal stop and T1. **Assess setup** records your judgment and reasoning. A candidate never opens a trade. The scores are estimates, and a “Pass” means to skip that setup.
+
+To scan history once and attach the result to the website, use a new private directory for each run. For example in PowerShell
+
+```powershell
+$study = Join-Path $HOME ".trader-v1/studies/mnq-01"
+python -m trading.history --mnq-history "private-data/MNQ 09-26.Last.txt" --out "$study"
+python -m trading.web --mnq-history "private-data/MNQ 09-26.Last.txt" --study "$study" --port 8767
+```
+
+For MES use `--csv private-data/mes.csv` in both commands. **Next trigger** jumps to the next decision without showing its outcome. **Study** reveals later prices. It compares all mechanical triggers with a separate run requiring a parent estimate of at least five and a confirmed medium defence. Both ignore subjective approvals. They use one hypothetical unit at the following open, signal wick stop and T1, excluding costs. A gap or an ambiguous first hit leaves the result unresolved. These studies are separate from the trade journal.
+
+The directory holds each close in `decisions.jsonl`, tracked cases in `study.json` and `parent-checks.json`, and totals in `summary.json`. Optional local `assessments.json` chart notes can accompany the same dataset. Private files include prices. Keep them outside Git.
+
 ## Optional read-only MES monitor
 
 Use only a NinjaTrader 8 chart whose data agreement permits personal local analysis. The [simulator trial](https://ninjatrader.com/trading-platform/trading-simulator/) is time-limited. The monitor cannot grant data access, start a trial, verify the subscription or place trades.

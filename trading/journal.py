@@ -5,9 +5,11 @@ import json
 import sqlite3
 from pathlib import Path
 
+from trading.strategy import assess
+
 
 def _context(snapshot):
-    return json.dumps({
+    context = {
         name: dict(state=snapshot[name]["state"], structure=snapshot[name]["structure"],
                    review=snapshot[name]["review"],
                    defence_study=snapshot[name].get("study"), swings=[
@@ -15,7 +17,9 @@ def _context(snapshot):
             if p["index"] >= max(snapshot[name]["gaps"], default=0)
         ])
         for name in ("five", "thirty")
-    })
+    }
+    context["strategy"] = snapshot["strategy"]
+    return json.dumps(context)
 
 
 class Journal:
@@ -55,7 +59,7 @@ class Journal:
 
     def record(self, snapshot, request):
         action = request.get("action")
-        if snapshot["instrument"] != "MES" and action != "review":
+        if snapshot["instrument"] != "MES" and action not in ("review", "strategy"):
             raise ValueError("Historical MNQ is for feature reviews only.")
         reason = request.get("reason")
         if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 500:
@@ -85,6 +89,16 @@ class Journal:
                         WHERE id=? AND dataset=? AND exit IS NULL AND entry_bar < ?""",
                         (bar, at, price, reason, _context(snapshot), trade, dataset, bar)).rowcount != 1:
                     raise ValueError("Close an open trade on a later bar.")
+            elif action == "strategy":
+                answers = request.get("answers")
+                verdict, explanation = assess(snapshot["strategy"], answers)
+                detected = dict(strategy=snapshot["strategy"], answers=answers,
+                                explanation=explanation, cursor=bar)
+                db.execute("""INSERT INTO reviews
+                    (dataset,source,observed_at,bar_time,frame,layer,issue,reason,detected)
+                    VALUES (?,?,?,?,?,?,?,?,?)""",
+                    (dataset, snapshot["source"], at, snapshot["five"]["bars"][-1]["time"],
+                     "five", "strategy", verdict, reason, json.dumps(detected)))
             elif action == "review":
                 frame, layer = request.get("frame"), request.get("layer")
                 index, issue = request.get("index"), request.get("issue")

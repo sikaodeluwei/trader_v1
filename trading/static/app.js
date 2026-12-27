@@ -286,6 +286,27 @@ function chart(svg, f, mini=false) {
         '" opacity=".14"><title>'+z.kind+' '+price(z.lower)+'–'+price(z.upper)+'</title></rect>';
     }
     if($("macd").checked) oscillator(f,start,x,dx,right);
+      if($("selectedMoves").checked) {
+        const s=data.strategy, m=frame==="five"?s.correction:s.parent;
+        if(m) {
+          const from=f.bars.findIndex(b=>b.time===m.start), to=f.bars.findIndex(b=>b.time===m.end);
+          if(to>=start && from>=0) {
+            const a=x(Math.max(start,from))-dx/2, b=x(to)+dx/2;
+            html+='<rect x="'+a+'" y="'+top+'" width="'+(b-a)+'" height="'+(bottom-top)+
+              '" fill="#2358dd" opacity=".07"><title>Selected '+(frame==="five"?"correction":"parent")+'</title></rect>';
+            if(m.defence!=null && m.defence>=low && m.defence<=high)
+              line(a,y(m.defence),right,y(m.defence),"#8b50c6","5 3");
+          }
+        }
+        if(s.plan && frame==="five") {
+          for(const [key,c] of [["t1","#00836d"],["stop","#c34256"]]) {
+            const level=s.plan[key];
+            if(level<low || level>high) continue;
+            line(left,y(level),right,y(level),c,"4 4");
+            label(left+15,y(level)-4,key.toUpperCase(),c);
+          }
+        }
+      }
     if($("boundaries").checked) for(const fit of f.formations) {
       const first=Math.max(start,fit.start);
       const color=fit.kind==="range"?"#a06100":"#126c94";
@@ -464,7 +485,123 @@ function draw() {
   $("flag").disabled=!data[frame].bars.length;
 }
 
+function strategyReading() {
+  const s=data.strategy;
+  $("route").textContent=[s.bias,s.status].filter(Boolean).join(" · ");
+  $("why").textContent=s.screen || s.reason;
+  $("moves").replaceChildren();
+  for(const [name,m] of [["30m parent",s.parent],["5m correction",s.correction]]) {
+    if(!m) continue;
+    const lines=[m.start.slice(11,16)+" – "+m.end.slice(11,16)+" UTC · "+m.bars+" bars",
+      "Defence "+(m.defence==null?"unconfirmed":price(m.defence)+(m.defence_crossed?" crossed":"")),
+      m.weaker==null?"No MACD comparison":m.weaker.length?"Weaker "+m.weaker.join(", "):"No measured weakening"];
+    if(m.depth!=null) lines.push(Math.round(m.depth*100)+"% retraced · "+m.turns+" confirmed turns");
+    record($("moves"),name+" · "+names[m.direction]+" · "+(m.estimate>0?"est. "+m.estimate+"/10":"ungraded"),lines);
+  }
+  const p=s.plan;
+  $("levels").hidden=!p;
+  if(p) $("levels").textContent=(s.test.same_bar?"Same":"Next")+" bar · trigger "+price(s.test.trigger)+
+    " · stop "+price(p.stop)+" · T1 "+price(p.t1)+" ("+price(p.reward_risk)+"R at close) · projected T2 "+price(p.t2);
+  $("assessSetup").hidden=!p || !!monitorTimer;
+  $("nextTrigger").hidden=$("studyReport").hidden=!data.history_available;
+  $("nextTrigger").disabled=false;
+  $("nextTrigger").textContent="Next trigger";
+  const saved=journal.reviews.find(r=>r.dataset===data.dataset && r.layer==="strategy" && r.observed_at===data.as_of);
+  $("decision").hidden=!saved;
+  if(saved) $("decision").textContent=saved.issue+" · "+JSON.parse(saved.detected).explanation;
+}
+
+$("assessSetup").onclick=()=>run(async()=>{
+  pause();
+  const questions=await request("/questions");
+  $("fields").replaceChildren();
+  for(const [key,options] of Object.entries(questions)) {
+    const label=document.createElement("label"), select=document.createElement("select");
+    label.textContent=key.replaceAll("_"," ");
+    select.name=key;
+    select.add(new Option("Unclear",""));
+    for(const option of options) select.add(new Option(option,option));
+    label.append(select);
+    $("fields").append(label);
+  }
+  $("basis").value="";
+  $("setupError").textContent="";
+  $("setupTime").textContent=stamp(data.as_of)+" · "+data.strategy.screen;
+  $("strategyForm").showModal();
+});
+$("dismiss").onclick=()=>$("strategyForm").close();
+$("checklist").onsubmit=e=>{
+  e.preventDefault();
+  const answers=Object.fromEntries(new FormData(e.currentTarget));
+  run(async()=>{
+    try {
+      journal=await request("/journal",{action:"strategy",dataset:data.dataset,cursor:data.cursor,
+        answers,reason:$("basis").value});
+    } catch(error) {
+      $("setupError").textContent=error.message;
+      return;
+    }
+    $("strategyForm").close();
+    render();
+  });
+};
+
+function listCases(report) {
+  const mode=$("caseFilter").value;
+  const outcomes=mode==="cases" || mode==="screened";
+  const rows=outcomes?report[mode]:report.triggers.filter(r=>mode==="triggers" || r.review?.note);
+  $("caseList").replaceChildren();
+  for(const r of rows) {
+    const box=document.createElement("div"), link=document.createElement("a");
+    box.className="record";
+    link.href="/?cursor="+r.cursor;
+    link.textContent=stamp(r.as_of)+" · "+r.bias;
+    box.append(link);
+    const line=document.createElement("p");
+    line.textContent=outcomes?[r.attempt,r.fill==null?"No fill":"Entry "+price(r.fill),
+      r.outcome.replaceAll("_"," "),r.exit_price!=null?"Exit "+price(r.exit_price):"",
+      r.points!=null?signed(r.points)+" pts":""].filter(Boolean).join(" · "):
+      [r.screen,r.review?.verdict || r.provisional,r.review?.note].filter(Boolean).join(" · ");
+    box.append(line);
+    $("caseList").append(box);
+  }
+  if(!rows.length) $("caseList").textContent="No records in this view.";
+}
+
+async function showReport() {
+  pause();
+  const report=await request("/study"), s=report.summary;
+  const counts=obj=>Object.entries(obj).map(([k,v])=>v+" "+k.replaceAll("_"," ")).join(" · ");
+  $("totals").textContent=s.instrument+" · "+s.bars+" bars · "+counts(s.decisions);
+  const notes=report.triggers.filter(r=>r.review?.note);
+  const skipped=report.triggers.filter(r=>(r.review?.verdict || r.provisional)==="Pass").length;
+  $("verdicts").textContent="Provisional · "+skipped+" ruled out · "+(report.triggers.length-skipped)+
+    " remaining · "+notes.length+" chart notes. These assessments do not filter the outcomes below.";
+  const totals=t=>[t.tracked+" tracked",t.filled+" filled",counts(t.outcomes),t.resolved+" resolved",
+    t.gross_points!=null?signed(t.gross_points)+" gross points":""].filter(Boolean).join(" · ");
+  $("outcomes").textContent="All triggers · "+totals(s);
+  const eligible=report.triggers.filter(r=>r.eligible).length;
+  $("screenedOutcomes").textContent="Parent estimate ≥5 with defence · "+eligible+" triggers · "+totals(s.parent_checks);
+  $("caseFilter").onchange=()=>listCases(report);
+  listCases(report);
+  $("report").showModal();
+}
+$("studyReport").onclick=()=>run(showReport);
+$("nextTrigger").onclick=()=>run(async()=>{
+  pause();
+  const next=await request("/next-trigger?cursor="+data.cursor);
+  if(next==null) {
+    $("nextTrigger").disabled=true;
+    $("nextTrigger").textContent="No further triggers";
+    return;
+  }
+  $("selectedMoves").checked=true;
+  await load(next,null);
+});
+$("dismissReport").onclick=()=>$("report").close();
+
 function render() {
+  strategyReading();
   const {cursor,total,five,thirty}=data;
   const last=five.bars.at(-1);
   $("last").textContent=price(last.close);
@@ -601,6 +738,14 @@ function showLog(show) {
     record($("trades"),"#"+t.id+" · "+t.quantity+" "+t.symbol+" "+t.side+" · "+t.source+" · "+result,lines);
   }
   for(const r of journal.reviews) {
+    if(r.layer==="strategy") {
+      const result=JSON.parse(r.detected);
+      const selections=Object.entries(result.answers).filter(([,v])=>v)
+        .map(([k,v])=>k.replaceAll("_"," ")+" · "+v);
+      record($("reviews"),r.issue+" · "+result.explanation+" · "+r.source,
+        [stamp(r.observed_at),r.reason,...selections]);
+      continue;
+    }
     const item=r.layer==="review"?JSON.parse(r.detected)[0]:null;
     const title=item?[item.level,item.topic].filter(Boolean).join(" "):r.layer;
     record($("reviews"),r.issue+" "+title+" · "+(r.frame==="five"?"5m":"30m")+" · "+r.source,
@@ -683,4 +828,5 @@ run(async()=>{
   if(data && !monitorTimer && Number.isInteger(cursor) && cursor!==data.cursor &&
      cursor>=Number($("seek").min) && cursor<=data.total)
     await load(cursor);
+  if(data?.history_available && location.hash==="#study") await showReport();
 });

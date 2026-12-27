@@ -1,0 +1,237 @@
+"""Episodes 278–279. Closed-bar observations and a conditional replay decision."""
+
+from dataclasses import asdict
+from datetime import datetime, timedelta
+from itertools import groupby
+from statistics import mean, median
+
+from trading.definitions.momentum import Overlap, score_momentum
+
+
+def _move(frame, start, end, sign):
+    """Descriptive Chapter 8.7 estimate. The reviewer supplies the final grade."""
+    bars = frame["bars"]
+    indices = range(start + 1, end + 1)
+    sizes = [bars[i]["high"] - bars[i]["low"] for i in indices]
+    # A majority can never be strictly above the median of the move itself.
+    first = max(frame["gaps"], default=0)
+    typical = median(b["high"] - b["low"] for b in bars[first:start+1])
+    aligned = large = 0
+    counter = []
+    coverage = []
+    for i, size in zip(indices, sizes):
+        bar = bars[i]
+        body = sign * (bar["close"] - bar["open"])
+        counter.append(body < 0)
+        if body > size / 2:
+            aligned += 1
+            large += size > typical
+        if i >= start + 2 and size:
+            previous = bars[i-1]
+            coverage.append(max(0, min(previous["high"], bar["high"]) -
+                                max(previous["low"], bar["low"])) / size)
+    overlap = mean(coverage) if coverage else None
+    grade = Overlap.HEAVY_OR_UNCLEAR
+    if overlap is not None:
+        if overlap < .2:
+            grade = Overlap.MINIMAL
+        elif overlap < .5:
+            grade = Overlap.LIGHT
+    direction = "uptrend" if sign == 1 else "downtrend"
+    zones = [z for z in frame["zones"] if z["direction"] == direction and
+             z["kind"] == "FVG" and start + 2 <= z["index"] <= end]
+    boxed = any(f["kind"] == "range" and f["start"] <= start and
+                all(f["lower"] <= b["low"] and b["high"] <= f["upper"]
+                    for b in bars[start:end+1]) for f in frame["formations"])
+    score = score_momentum(bars=len(indices), large_trend_bars=large, aligned_trend_bars=aligned,
+                           effective_pullbacks=sum(key for key, _ in groupby(counter)),
+                           complex_pullbacks=None, valid_unfilled=len(zones),
+                           overlap=grade, in_range=boxed)
+    high = sign == 1
+    side = "high" if high else "low"
+    defence = next((p for p in reversed(frame["medium"]) if start <= p["index"] <= end
+                    and p["kind"] != side), None)
+    # A later crossover can supply evidence about the move, but only if both
+    # price extrema belong to it. A missing comparison proves nothing.
+    comparisons = [m["comparison"] for m in frame["indicators"][start:]
+                   if "comparison" in m and m["comparison"]["side"] == side
+                   and start <= m["comparison"]["previous"]["price_bar"]
+                   and m["comparison"]["current"]["price_bar"] <= end]
+    last = frame["indicators"][end]
+    return dict(start=bars[start]["time"], end=bars[end]["time"], direction=direction,
+                bars=len(indices), estimate=score.total, components=asdict(score),
+                fvg=len(zones), overlap=overlap, boxed=boxed, typical_range=typical,
+                defence=defence and defence["price"],
+                weaker=comparisons[-1]["weaker"] if comparisons else None,
+                dif=last["dif"], averages=[last[f"ema{period}"] for period in (21, 55, 144)])
+
+
+def inspect_setup(five, thirty):
+    """Select a provisional parent and isolate its own correction on the lower chart."""
+    result = {"status": "watch", "bias": None}
+
+    def finish(reason, status="watch"):
+        return dict(result, reason=reason, status=status)
+
+    if not thirty["structure"]:
+        return finish("No current completed 30m context.")
+    trend = thirty["state"]
+    if trend not in ("uptrend", "downtrend"):
+        return finish("No directional 30m structure.")
+    up = trend == "uptrend"
+    sign = 1 if up else -1
+    side, other = ("high", "low") if up else ("low", "high")
+    points = thirty["short"][-4:]
+    tip = next(p for p in reversed(points) if p["kind"] == side)
+    origin = next(p for p in points if p["kind"] == other)
+    span = (tip["price"] - origin["price"]) * sign
+    if span <= 0:
+        return finish("Parent pivots do not define a directional move.")
+    parent = _move(thirty, origin["index"], tip["index"], sign)
+    bars = five["bars"]
+    # A partial new session must not borrow the previous session's parent.
+    if parent["start"] < bars[max(five["gaps"], default=0)]["time"]:
+        return finish("A data gap separates the two charts.")
+    end_time = (datetime.fromisoformat(parent["end"]) + timedelta(minutes=30)).isoformat()
+    pivot = next((i for i in range(len(bars)-1, -1, -1)
+                  if parent["end"] <= bars[i]["time"] < end_time
+                  and bars[i][side] == tip["price"]), None)
+    if pivot is None:
+        return finish("Parent extreme unavailable on the execution chart.")
+    result.update(parent=parent, bias="long" if up else "short", target=tip["price"],
+                  setup=trend + "/" + parent["end"], turn=bars[pivot]["time"])
+    after = bars[pivot+1:]
+    if any((b[side]-tip["price"])*sign > 0 for b in after):
+        return finish("Fresh parent extreme ends this pullback.", "reset")
+    if any((b[other]-origin["price"])*sign < 0 for b in after):
+        return finish("Parent origin crossed. Reassess direction.", "reset")
+    if not after:
+        return finish("Waiting for a counter-move after the parent extreme.")
+    deepest = min(range(pivot+1, len(bars)), key=lambda i: sign*bars[i][other])
+    price = bars[deepest][other]
+    distance = sign * (tip["price"] - price)
+    if distance <= 0 or not any(sign*(bars[i][other]-bars[i-1][other]) < 0
+                                for i in range(pivot+1, deepest+1)):
+        return finish("No opposing lower-chart swing yet.")
+    correction = _move(five, pivot, deepest, -sign)
+    correction["depth"] = distance / span
+    correction["turns"] = sum(pivot < p["index"] <= deepest and p["kind"] == other
+                              for p in five["short"])
+    defence = correction["defence"]
+    correction["defence_crossed"] = defence is not None and any(
+        (b[side] - defence)*sign > 0 for b in bars[deepest+1:])
+    result["correction"] = correction
+    if parent["defence"] is not None and sign*(price - parent["defence"]) < 0:
+        return finish("Parent medium defence crossed. Break validity unresolved.", "reassess")
+    if parent["boxed"]:
+        return finish("Parent remains inside a range candidate.", "reassess")
+    direction = "bullish" if up else "bearish"
+    entries = [e for e in five["candle"][-1].get("entries", ())
+               if e["direction"] == direction and e["signal"] > pivot]
+    if not entries:
+        return finish("Waiting for a signal test in the parent direction.")
+    # Prefer a completed next-bar test if both it and a new engulf qualify.
+    entry = next((e for e in entries if e["status"] == "close_beyond"), entries[0])
+    index = entry["signal"]
+    result["test"] = dict(time=bars[index]["time"], same_bar=entry["same_bar"],
+                          trigger=entry["trigger"], outcome=entry["status"],
+                          overlap=five["candle"][index].get("overlap"))
+    if entry["status"] != "close_beyond":
+        return finish("No aligned close beyond the trigger.")
+    if deepest > index:
+        return finish("A new correction extreme followed the signal. Intrabar order unknown.",
+                      "reassess")
+    stop = bars[index][other]
+    close = bars[-1]["close"]
+    if sign*(close - stop) <= 0 or sign*(tip["price"] - close) <= 0:
+        return finish("No room between the signal stop and T1.")
+    if not entry["same_bar"] and sign*(bars[-1][other] - stop) < 0:
+        return finish("Both signal boundaries crossed on the entry bar.", "reassess")
+    result["plan"] = dict(reference=close, stop=stop, t1=tip["price"], t2=price+sign*span,
+                          reward_risk=(tip["price"]-close)/(close-stop))
+    result["screen"] = screen(parent, correction)
+    return finish("Trigger observed. Check the two moves and entry quality.", "review")
+
+
+def meets_parent_checks(setup):
+    parent = setup["parent"]
+    return parent["estimate"] >= 5 and parent["defence"] is not None
+
+
+def screen(parent, correction):
+    """Provisional routing only. An estimate cannot certify a course grade."""
+    if parent["estimate"] <= 0:
+        return "Parent score unclassified"
+    if parent["estimate"] < 5:
+        return "Weak parent estimate"
+    if parent["defence"] is None:
+        return "Missing parent defence"
+    if correction["estimate"] <= 0:
+        return "Correction score unclassified"
+    if correction["estimate"] >= 8:
+        return "Strong correction estimate"
+    if parent["weaker"] and "DIF" in parent["weaker"]:
+        return "Potentially late parent"
+    if parent["estimate"] < 8 or correction["estimate"] >= 5:
+        return "End confirmation required"
+    return "Review phase, scale and signal"
+
+
+# Values are assessments, never fields the client may use to replace engine prices.
+QUESTIONS = {
+    "parent_strength": ["1–4", "5–7", "8–10"],
+    "correction_strength": ["1–4", "5–7", "8–10"],
+    "parent_phase": ["Early or continuing", "Late"],
+    "parent_scale": ["Larger", "Equal and accepted", "Too small"],
+    "correction_scale": ["Smaller", "Equal or larger"],
+    "parent_defence": ["Intact", "Lost"],
+    "correction_end": ["Late and ending", "Confirmed end", "Still developing"],
+    "form": ["Simple", "Complex"],
+    "entry": ["First or class one", "Second or class three", "Invalid"],
+    "location": ["Suitable", "Unsuitable"],
+}
+
+
+def provisional_answers(setup):
+    """Only the two measured estimates. Do not infer discretionary labels."""
+    answers = dict.fromkeys(QUESTIONS, "")
+    for move in ("parent", "correction"):
+        score = setup[move]["estimate"]
+        if score > 0:
+            answers[move+"_strength"] = "1–4" if score < 5 else "5–7" if score < 8 else "8–10"
+    return answers
+
+
+def assess(setup, answers):
+    """Apply the illustrated routes. Mixed combinations remain undecided."""
+    if setup["status"] != "review" or not isinstance(answers, dict):
+        raise ValueError("Select a strategy review at the current close.")
+    if set(answers) != set(QUESTIONS) or any(
+            value != "" and value not in QUESTIONS[key] for key, value in answers.items()):
+        raise ValueError("Invalid strategy assessment.")
+    exclusions = {"parent_strength": ("1–4", "Parent too weak"),
+                  "parent_phase": ("Late", "Parent too late"),
+                  "parent_scale": ("Too small", "Parent scale too small"),
+                  "correction_scale": ("Equal or larger", "Correction too large"),
+                  "parent_defence": ("Lost", "Parent defence lost"),
+                  "correction_end": ("Still developing", "Correction still developing"),
+                  "entry": ("Invalid", "Entry invalid"),
+                  "location": ("Unsuitable", "Location unsuitable")}
+    for field, (value, reason) in exclusions.items():
+        if answers[field] == value:
+            return "Pass", reason
+    if answers["correction_strength"] == "8–10":
+        return "Reassess", "Opposing momentum is strong"
+    if not all(answers.values()):
+        return "Unclear", "Incomplete assessment"
+    if setup["parent"]["defence"] is None:
+        return "Unclear", "No confirmed parent medium defence"
+    strong = answers["parent_strength"] == "8–10"
+    if not strong or answers["correction_strength"] == "5–7":
+        if answers["correction_end"] != "Confirmed end":
+            return "Wait", "Confirmation required"
+    if strong and answers["form"] == "Simple" and answers["entry"] == "First or class one":
+        return "Candidate", "Strong parent and simple correction"
+    if not strong and answers["form"] == "Complex" and answers["entry"] == "Second or class three":
+        return "Candidate", "Intermediate parent with confirmation (project interpretation)"
+    return "Unclear", "Mixed combination outside the illustrated routes"
