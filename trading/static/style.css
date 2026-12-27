@@ -57,6 +57,10 @@ input[type=checkbox] {width:15px;height:15px}
 #macdReadout .dea {color:#a95900}
 #evidence span {display:block;white-space:pre-wrap}
 #waiting {margin-top:24px}
+#defencePanel summary {cursor:pointer;color:var(--blue);font-weight:600;font-size:13px}
+#defencePanel .row {margin:10px 0;flex-wrap:wrap}
+#defencePanel button {padding:6px 12px}
+#defenceReading {color:var(--ink)}
 #overview {height:100px;cursor:default;margin-top:4px}
 .explain,.controls {border-top:1px solid var(--line);justify-content:space-between;min-height:62px}
 .explain button {white-space:nowrap;color:var(--blue);padding:6px 10px}

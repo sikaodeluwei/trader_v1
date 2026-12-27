@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from trading.analysis.replay import Replay, example_bars
+from trading.analysis.swing_review import defence_study
 from trading.data.ninjatrader import NinjaChart, mnq_history
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
 from trading.journal import Journal
@@ -15,6 +16,15 @@ from trading.journal import Journal
 
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
+
+
+def _with_study(snapshot, selection):
+    if selection is not None:
+        if not isinstance(selection, dict) or selection.get("frame") not in ("five", "thirty"):
+            raise ValueError("Select a chart timeframe.")
+        frame = snapshot[selection["frame"]]
+        frame["study"] = defence_study(frame, selection.get("origin"), selection.get("direction"))
+    return snapshot
 
 
 def server(replay: Replay | NinjaChart, journal: Journal, port=8765):
@@ -50,8 +60,10 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765):
                 if isinstance(replay, NinjaChart):
                     return self.respond(replay.latest(datetime.now(timezone.utc)))
                 try:
-                    cursor = parse_qs(url.query).get("cursor", [min(210, len(replay.bars))])[0]
-                    return self.respond(replay.snapshot(int(cursor)))
+                    params = parse_qs(url.query)
+                    cursor = int(params.get("cursor", [min(210, len(replay.bars))])[0])
+                    selection = json.loads(params["study"][0]) if "study" in params else None
+                    return self.respond(_with_study(replay.snapshot(cursor), selection))
                 except ValueError as error:
                     return self.respond({"error": str(error)}, 400)
             self.send_error(404)
@@ -68,7 +80,8 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765):
                 request = json.loads(self.rfile.read(size))
                 if not isinstance(request, dict):
                     raise ValueError("Expected a journal record.")
-                journal.record(replay.snapshot(request.get("cursor")), request)
+                snapshot = _with_study(replay.snapshot(request.get("cursor")), request.get("study"))
+                journal.record(snapshot, request)
                 self.respond(journal.history())
             except ValueError as error:
                 self.respond({"error": str(error)}, 400)

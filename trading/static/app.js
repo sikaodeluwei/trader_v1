@@ -8,6 +8,7 @@ const colors = {isolated:"#68788d", short:"#3263d8", medium:"#8b50c6", long:"#b9
 const layers = [...document.querySelectorAll("#layers input")];
 let data, journal, position, frame = "five", zoom = 90, pinned, timer, busy = false;
 let monitorTimer;
+let study;
 let hit = () => null;
 
 async function request(url, payload) {
@@ -187,6 +188,8 @@ function chart(svg, f, mini=false) {
   const averages=!mini && $("averages").checked;
   const extra=averages?f.indicators.slice(start).flatMap(m=>Object.keys(averageColors)
     .map(k=>m[k]).filter(v=>v!=null)):[];
+  const reference=!mini && f.study?.level;
+  if(reference) extra.push(reference.price);
   const low=Math.min(...bars.map(b=>b.low),...extra), high=Math.max(low+0.25,...bars.map(b=>b.high),...extra);
   const y=p=>bottom-(p-low)/(high-low)*(bottom-top);
   let html="";
@@ -244,6 +247,15 @@ function chart(svg, f, mini=false) {
     }
   }
   if(!mini) {
+    if(reference) {
+      const py=y(reference.price);
+      // Mark the source pivot and today's reference separately. A full line
+      // back to the pivot would imply it was already known at that time.
+      if(reference.index>=start) html+='<circle cx="'+x(reference.index)+'" cy="'+py+
+        '" r="7" fill="none" stroke="#934b05" stroke-width="2"/>';
+      line(right-54,py,right,py,"#934b05","4 2");
+      label(right-60,py+4,"D","#934b05");
+    }
     const ly=y(last.close);
     line(left,ly,right,ly,"#6686dc","4 4");
     html+='<rect x="'+right+'" y="'+(ly-10)+'" width="70" height="20" rx="4" fill="#2255d6"/>';
@@ -275,16 +287,38 @@ function swingReview(f) {
   }
   const time=i=>f.bars[i].time.slice(11,16);
   $("leg").textContent="Candidate "+leg.direction+" leg · "+time(leg.origin)+" to "+time(leg.extreme)+
-    " UTC. Prior opposite pivot "+price(leg.defence)+", extreme "+price(leg.price)+".";
+    " UTC. Prior opposite pivot "+price(leg.creator_price)+", extreme "+price(leg.price)+".";
   const events={pullback_only:"Pullback · Both boundaries held",sms_confirmed:"SMS · Prior pivot crossed",
     parent_continued:"Continuation · Extreme crossed",bms_confirmed:"BMS · Extreme crossed after pullback",
     pending:"Waiting for the next candle"};
   $("crossing").textContent=events[leg.status]+(leg.event==null?"":" on "+time(leg.event)+" bar");
 }
 
+function defenceReading(f) {
+  const s=f.study;
+  $("rise").disabled=$("fall").disabled=pinned==null || pinned<(f.gaps.at(-1)??0) || !Object.keys(f.structure).length;
+  $("clearStudy").disabled=!s;
+  const out=$("defenceReading");
+  if(!s) {
+    out.textContent="Choose an origin in the latest uninterrupted set of bars.";
+    return;
+  }
+  const kind=s.direction==="rise"?"low":"high";
+  out.textContent=(s.direction==="rise"?"Rise":"Fall")+" from "+stamp(f.bars[s.origin].time)+". ";
+  if(!s.level) {
+    out.textContent+="No confirmed medium "+kind+" in this move yet.";
+    return;
+  }
+  const action={close_beyond:"closed beyond",pierce:"pierced and closed back on or inside",
+    touch:"touched",no_cross:"did not cross"};
+  out.textContent+="D · Latest medium "+kind+" "+price(s.level.price)+" at "+
+    stamp(f.bars[s.level.index].time)+". Last bar "+action[s.last_bar]+". Break validity remains open.";
+}
+
 function draw() {
   if(!data || $("workspace").hidden) return;
   swingReview(data[frame]);
+  if(!monitorTimer) defenceReading(data[frame]);
   $("macdReadout").hidden=!$("macd").checked;
   $("oscillator").toggleAttribute("hidden",!$("macd").checked);
   chart($("chart"),data[frame]);
@@ -325,11 +359,14 @@ function render() {
   draw();
 }
 
-async function load(cursor) {
+async function load(cursor, selection=study) {
   if(!journal) journal=await request("/journal");
   let update;
   try {
-    update=await request("/snapshot"+(cursor?"?cursor="+cursor:""));
+    const query=new URLSearchParams();
+    if(cursor) query.set("cursor",cursor);
+    if(selection) query.set("study",JSON.stringify(selection));
+    update=await request("/snapshot?"+query);
   } catch(err) {
     if(monitorTimer) {
       $("workspace").hidden=true;
@@ -343,7 +380,7 @@ async function load(cursor) {
       document.title="Trader · MES monitor";
       $("market").textContent="Chart monitor";
       $("monitor").hidden=false;
-      $("playback").hidden=$("simulation").hidden=$("flag").hidden=true;
+      $("playback").hidden=$("simulation").hidden=$("flag").hidden=$("defencePanel").hidden=true;
       monitorTimer=setInterval(()=>{if($("log").hidden) run(()=>load());},5000);
     }
     $("waiting").hidden=!update.waiting;
@@ -368,6 +405,7 @@ async function load(cursor) {
   }
   position=journal.trades.find(t=>t.dataset===data.dataset && t.exit===null);
   if(position && (!cursor || data.cursor<position.entry_bar)) data=await request("/snapshot?cursor="+position.entry_bar);
+  study=selection && data[selection.frame].study ? selection : null;
   pinned=null;
   $("workspace").hidden=!$("log").hidden;
   render();
@@ -378,7 +416,7 @@ function save(action) {
   const review=action==="review", input=$(review?"comment":"reason");
   if(!input.value.trim()) {input.focus();input.required=true;input.reportValidity();return;}
   run(async()=>{
-    const payload={dataset:data.dataset,cursor:data.cursor,action,reason:input.value,id:position?.id,
+    const payload={dataset:data.dataset,cursor:data.cursor,action,reason:input.value,id:position?.id,study,
       frame,layer:$("layer").value,index:pinned,issue:$("issue").value};
     $("review").close();
     journal=await request("/journal",payload);
@@ -429,6 +467,11 @@ function showLog(show) {
 }
 
 $("market").onclick=()=>showLog(false);
+for(const direction of ["rise","fall"]) $(direction).onclick=()=>{
+  pause();
+  run(()=>load(data.cursor,{frame,origin:pinned,direction}));
+};
+$("clearStudy").onclick=()=>{pause();run(()=>load(data.cursor,null));};
 $("history").onclick=()=>run(async()=>{journal=await request("/journal");showLog(true);});
 $("buy").onclick=()=>save("long");
 $("sell").onclick=()=>save("short");
@@ -454,6 +497,11 @@ $("scale").onchange=()=>{
 document.querySelectorAll("#studies input").forEach(l=>l.onchange=draw);
 for(const event of ["onmousemove","onmouseleave","onclick"]) $("oscillator")[event]=$("chart")[event];
 for(const id of ["five","thirty"]) $(id).onclick=()=>{
+  if(busy) return;
+  if(frame!==id) {
+    study=null;
+    delete data[frame].study;
+  }
   $(frame).classList.remove("active");
   frame=id;
   $(frame).classList.add("active");

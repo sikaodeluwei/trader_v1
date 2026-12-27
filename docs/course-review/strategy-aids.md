@@ -1,6 +1,6 @@
 # Supporting videos for the trading strategy
 
-These eight recordings supplement [Episodes 278 and 279](strategy-278-279.md). The review used full local audio/video decoding, timestamped Mandarin speech recognition, distributed chart frames and closer inspection of selected slides and audio. Times are approximate. Automated transcripts can confuse similar-sounding technical terms. This is a sampled review, without a complete human transcription. The notes distinguish examples from default rules. They establish no performance result.
+These nine recordings supplement [Episodes 278 and 279](strategy-278-279.md). The review used full local audio/video decoding, timestamped Mandarin speech recognition, distributed chart frames and closer inspection of selected slides and audio. Times are approximate. Automated transcripts can confuse similar-sounding technical terms. This is a sampled review, without a complete human transcription. The notes distinguish examples from default rules. They establish no performance result.
 
 ## Episode 173 · Signals, entries and invalid examples
 
@@ -53,6 +53,24 @@ These eight recordings supplement [Episodes 278 and 279](strategy-278-279.md). T
 **02:14–04:27.** Nested divergence narrows the search area. The illustrated decline contains a central consolidation followed by a move below it and weakening DIF. Around 04:10 the instructor references Episode 199 for entry validity. The optional five-minute third buy is separate from a 30-minute first buy.
 
 **05:14–05:58 and 07:34–08:51.** A weak entry candle is rejected despite the signal. The later example adds a stronger bottom formation. **10:08–11:59** returns to the old consolidation, observes the breakout and pullback, then manages on the 30-minute chart. Reductions preserve exposure while the defence holds. Episode 252 is referenced for the final defence. This is not a mandate to scale out one MES contract.
+
+## Episode 252 · Final defence (最后防守位)
+
+**00:11–02:28.** A genuine break of the final defence calls the selected trade thesis into question. Define the move first (Episode 223), match its timeframe (Chapter 3.3), then identify the relevant pivots (Chapter 2). A wick can be a false break. The instructor refers to Episode 92 around 02:14 for distinguishing genuine and false breaks. This lesson alone leaves that decision open.
+
+**Method 1, 02:43–05:43.** In the hourly stock example the instructor starts at the price extreme before MACD rises through zero. A return near zero supports the choice of timeframe. This example supplies context for choosing a move, without prescribing a universal entry signal. Around 03:40–04:29 he draws short swings in white, identifies the low that created a high and uses its breach to construct the yellow medium line. The reference is the latest intermediate low in a rise or intermediate high in a decline. As the chart advances, he raises the reference with new medium lows. Near 05:20 he describes exiting after a genuine break around 6.61.
+
+**Method 2, 05:44–09:22.** Find the largest-scale consolidation (中枢 / 密集成交区) in the chosen move. Chart area and candle count help in obvious examples. Consult MACD when scale is unclear (06:40–07:04). Choose the later consolidation on a tie (07:04–07:28). Use the actual lowest wick in a rise or highest wick in a decline. A drawn box edge or average can miss the extreme (08:16–08:29). A later, larger consolidation can change the reference.
+
+**09:32–10:09.** The instructor illustrates reducing exposure at a potential first sell point with divergence and keeping a remainder until a genuine break. One MES contract cannot be divided into those portions.
+
+**Method 3, 10:22–12:58.** Measure a 0.79 retracement from the latest directional extreme back toward the fixed origin, using wick extremes. Redraw the endpoint as new highs form in a rise (11:33–12:15), mirrored for a decline. In the same example this allows a deeper retracement before exit. Episode 279's student uses 0.62 for a different purpose, an entry.
+
+**13:03–15:14.** Choose one method per system. The instructor personally favours method 2. At 13:37–14:03 he favours method 1 for U.S. stock indices, domestic futures and gold, method 2 for A-shares and method 3 for highly volatile crypto. He also discusses following the chosen plan, considering the instrument's own market regime and reducing size as risk distance grows. These are course preferences. They supply no tested settings for MES.
+
+**Replay interpretation.** The U.S. index study uses method 1 with a manually chosen start, direction and timeframe. The [Chapter 2 project decisions](chapter-2.md) still apply. Fixed left-anchored pairs and strict promotion against both neighbouring same-kind swings can produce a different medium line from the instructor's creator-break example. Selecting a start filters confirmed pivots without resetting the pairing. A candidate leg's creator remains a separate structure observation.
+
+At each replay close, D marks the latest eligible medium pivot known so far. The study reports only the last bar's relationship to that reference. A touch, a crossing that closes back on or inside the level, and a close beyond it are separate observations. The study neither validates a break nor keeps a trade alive after a crossing. It cannot decide whether the original thesis still holds. Replay trades save the selected study at entry and exit.
 
 ## What the website measures
 

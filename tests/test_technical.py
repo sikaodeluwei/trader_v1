@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from trading.analysis.replay import Bar, Replay, STEP, example_bars
+from trading.analysis.swing_review import defence_study
 from trading.analysis.technical import compare_waves
 from trading.data.ninjatrader import mnq_history
 from trading.journal import Journal
@@ -14,6 +15,32 @@ def chart(*ohlc):
     start = datetime(2026, 1, 6, tzinfo=timezone.utc)
     bars = tuple(Bar(start + i * STEP, *row) for i, row in enumerate(ohlc))
     return Replay(bars, synthetic=True).snapshot(len(bars))["five"]
+
+
+def test_defence_is_limited_to_the_selected_move_and_confirmed_prefix():
+    bars = example_bars()
+    replay = Replay(bars, synthetic=True)
+    # Low 183 exists at this close but still lacks right-hand confirmation.
+    early = replay.snapshot(184)["five"]
+    assert defence_study(early, 120, "rise")["level"] is None
+    assert defence_study(early, 184, "rise") is None
+    later = replay.snapshot(210)["five"]
+    assert defence_study(later, 100, "rise")["level"]["index"] == 183
+    assert defence_study(later, 120, "fall")["level"]["index"] == 131
+    assert defence_study(later, 184, "rise")["level"] is None
+    interrupted = Replay(bars[:150] + bars[151:], synthetic=True).snapshot(210)["five"]
+    assert defence_study(interrupted, 120, "rise") is None
+
+
+@pytest.mark.parametrize("direction,kind,sign", [("rise", "low", -1), ("fall", "high", 1)])
+def test_defence_distinguishes_touches_from_wick_and_close_crossings(direction, kind, sign):
+    bar = {"close": 10}
+    frame = dict(bars=[{}, bar], structure={"medium": {}}, gaps=[],
+                 medium=[dict(index=0, kind=kind, price=10)])
+    for offset, close, expected in [(-1, -1, "no_cross"), (0, -1, "touch"),
+                                    (1, 0, "pierce"), (1, 1, "close_beyond")]:
+        bar[kind], bar["close"] = 10 + sign * offset, 10 + sign * close
+        assert defence_study(frame, 0, direction)["last_bar"] == expected
 
 
 def test_engulf_is_a_body_test_and_extreme_cross_is_separate():

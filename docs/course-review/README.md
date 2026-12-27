@@ -16,7 +16,7 @@
 
 ## Strategy examples
 
-[Eight supporting videos](strategy-aids.md) cover signal and entry candles, MACD, a separate A-share approach, exits and position sizing. The notes identify the disputed daily risk number, the delayed-entry exception and the measurements now available in replay.
+[Nine supporting videos](strategy-aids.md) cover signal and entry candles, MACD, a separate A-share approach, final defence, exits and position sizing. The notes identify the disputed daily risk number, the delayed-entry exception and the measurements now available in replay.
 
 [Episodes 278 and 279](strategy-278-279.md) connect the foundation lessons to the instructor's trend and pullback method. The worked examples distinguish the larger direction, a developing correction and a possible entry. The application recording also includes a participant's alternative entry.
 

@@ -44,6 +44,8 @@ The diagram does not say how to handle every mixed pairing. Its “weak” wordi
 
 ## What the foundations must provide
 
+[Episode 252](strategy-aids.md) explains three ways to choose a final defence. For U.S. indices the instructor favours the latest intermediate pivot opposite the move. Choose the parent or correction explicitly. A crossing alone leaves break validity unresolved.
+
 - A common replay time across charts, with the visible chart extent independent of the history used to identify swings. A later candle cannot change what was known at an earlier decision.
 - For each leg, its origin, direction, phase, momentum, scale and defence. Separate the observation that a correction began from evidence of its end and any subsequent entry decision.
 - [Chapter 3](chapter-3.md) covers range scale. [Chapters 4](chapter-4.md) and [5](chapter-5.md) help interpret shapes in context. [Chapter 6](chapter-6.md) distinguishes pullbacks. [Chapter 7](chapter-7.md) separates crossing and follow-through. [Chapter 8](chapter-8.md) supplies momentum evidence. [Chapter 9](chapter-9.md) separates reversal structures from subsequent outcomes.

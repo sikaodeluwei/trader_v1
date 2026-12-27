@@ -6,6 +6,33 @@ from .models import (BMSAnalysisRequest, SMSAnalysisRequest, SegmentAnalysisRequ
 from .segments import evaluate_selected_segment
 
 
+def defence_study(frame, origin: int, direction: str):
+    """Episode 252, method 1. One selected move, as of the current chart close.
+
+    Use the project's confirmed medium line. A crossing alone cannot settle
+    whether the move has lost its defence.
+    """
+    bars = frame["bars"]
+    if direction not in ("rise", "fall") or type(origin) is not int or origin < 0:
+        raise ValueError("Select a move origin and direction.")
+    if origin >= len(bars) or origin < max(frame["gaps"], default=0) or not frame["structure"]:
+        return None
+    rising = direction == "rise"
+    kind = "low" if rising else "high"
+    level = next((p for p in reversed(frame["medium"])
+                  if p["kind"] == kind and p["index"] >= origin), None)
+    study = dict(origin=origin, direction=direction, method="project_medium", level=level)
+    if level is None:
+        return study
+    last, price = bars[-1], level["price"]
+    extreme = last[kind]
+    beyond = last["close"] < price if rising else last["close"] > price
+    crossed = extreme < price if rising else extreme > price
+    study["last_bar"] = ("close_beyond" if beyond else "pierce" if crossed
+                         else "touch" if extreme == price else "no_cross")
+    return study
+
+
 def _state(points):
     if len(points) != 4 or sum(p.kind.value == "high" for p in points) != 2:
         return None
@@ -57,7 +84,7 @@ def swing_review(analysis, level: StructuralLevel, points):
             result["unresolved"] = sms.reason.value
             break
         leg = dict(direction=state.value, origin=creator.index, extreme=extreme.index,
-                   defence=creator.price, price=extreme.price, status=sms.value.status.value,
+                   creator_price=creator.price, price=extreme.price, status=sms.value.status.value,
                    event=sms.value.event_index)
         if bms and sms.value.event_index is not None and sms.value.event_index > turn.index:
             # Only call a continuation BMS when the counter-turn came first.

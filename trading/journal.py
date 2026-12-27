@@ -8,7 +8,8 @@ from pathlib import Path
 
 def _context(snapshot):
     return json.dumps({
-        name: dict(state=snapshot[name]["state"], structure=snapshot[name]["structure"], swings=[
+        name: dict(state=snapshot[name]["state"], structure=snapshot[name]["structure"],
+                   defence_study=snapshot[name].get("study"), swings=[
             p for p in snapshot[name]["short"][-4:]
             if p["index"] >= max(snapshot[name]["gaps"], default=0)
         ])
