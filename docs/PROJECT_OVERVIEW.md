@@ -1,6 +1,6 @@
 # trader_v1
 
-`trader_v1` is a lesson-by-lesson implementation of trading-course definitions and market-analysis foundations. The project translates each approved course concept into explicit, tested Python domain models before any strategy or execution layer is introduced.
+`trader_v1` is a lesson-by-lesson implementation of trading-course definitions and market-analysis foundations. Every reviewed lesson contributes to the [course record](course-review/README.md). Explicit definitions can become tested domain models. Visual judgments remain documented until they can be assessed reliably.
 
 This is not yet a complete trading strategy, signal generator, or broker-connected system.
 
@@ -56,7 +56,7 @@ The project follows a course-first, no-guessing philosophy: only objective rules
 
 ### Chapter 2 market structure
 
-Chapter 2 Lessons 1–8 are implemented. The canonical hierarchy is:
+The Chapter 2 implementation follows the [approved project choices for Lessons 5–7](course-review/chapter-2.md). The instructor's creator-break method differs from the strict same-kind promotion used here. The canonical hierarchy is
 
 ```text
 candles
@@ -72,7 +72,7 @@ candles
 - Structural level (`SHORT`, `MEDIUM`, or `LONG`) and market segment are selected explicitly. Timeframe and structural level are separate concepts.
 - Market-state classification reports `UPTREND`, `DOWNTREND`, or `NON_TREND` from sufficient same-level evidence. Insufficient evidence is reported as unavailable rather than reinterpreted as non-trend.
 - Pullback/BMS and SMS evaluation use explicit contexts and dense chronological candle observations. Boundary indexes must resolve uniquely to canonical vertices at the selected level.
-- Strict wick crossings count; exact touches do not. When one OHLC candle crosses competing boundaries and cannot prove their intrabar order, the ambiguity is reported instead of guessed.
+- Strict wick crossings count; exact touches do not. When an observation crosses competing boundaries, a supplied OHLC-consistent price path resolves the first strict crossing. Without ordered evidence the result remains ambiguous.
 - Directional `MEDIUM` and `LONG` segment results may include a `trend_start_anchor`: the earliest relevant canonical short-term vertex inside the selected segment (`LOW` for an uptrend, `HIGH` for a downtrend).
 - The trend-start anchor is descriptive context only. It does not become a selected structural point, enter or alter the canonical hierarchy, get promoted upward, or affect market state, BMS, SMS, suppression, or potential-point recognition.
 
@@ -97,6 +97,18 @@ structural reinterpretation, and the time revised judgments become knowable.
 These observations add no mandatory confirmation conditions or detector
 parameters. Lesson 1 production behavior and the Chapter 2 checkpoint remain
 unchanged; this lesson adds documentation only.
+
+### Chapter 3 Lesson 3: scale on one reference chart
+
+[Lesson 3](lessons/chapter3-lesson3.md) defines a conditional scale assessment
+for one explicitly selected range using caller-supplied MACD-line evidence.
+The result records its timeframe, measured interval and evidence availability.
+The original video also demonstrates absolute-period selection and within-trend
+comparison, which remain documented course examples.
+
+### Chapter 3 Lesson 4 · Decisions inside a range
+
+[Lesson 4](course-review/chapter-3.md) connects earlier observations to examples of failed breakouts, decision-time boundaries and order management. Entry, exit and risk policies remain open.
 
 ## Offline market-structure analyzer
 
@@ -156,6 +168,7 @@ These boundaries are deliberate: the repository records approved course behavior
 | `trading/definitions/pullback_structure.py` | Explicit pullback and BMS evaluation |
 | `trading/definitions/sms_structure.py` | Explicit SMS evaluation |
 | `trading/definitions/trading_ranges.py` | Explicit Chapter 3 range annotations and conditional formation evidence |
+| `trading/definitions/trading_range_levels.py` | Conditional range scale on a caller-selected chart using supplied MACD evidence |
 | `trading/analysis/` | Offline candle, isolated-point, hierarchy, selected-segment, BMS/SMS, and trend-anchor composition |
 | `trading/validation/` | Frozen ground-truth models, deterministic comparison, scoring, and diagnostics |
 | `trading/data/` | Generic market-data models, intrabar grouping, tick CSV loading, and OHLC CSV loading |
@@ -183,11 +196,11 @@ These boundaries are deliberate: the repository records approved course behavior
 | Chapter 2 scientific checkpoint | Preserved COHORT_PASS, 812/812 exact comparisons |
 | Chapter 3 Lesson 1 | Explicit annotations and conditional formation rules |
 | Chapter 3 Lesson 2 | Source-reviewed characteristics and interpretation; documentation only |
+| Chapter 3 Lesson 3 | Single-chart, explicit MACD range-scale assessment |
+| Chapter 3 Lesson 4 | Trading examples and limitations recorded |
 | Strategy and execution | Not implemented |
 
-Chapter 2 implementation and its scientific checkpoint are complete. Chapter 3
-Lessons 1–2 develop course-defined range foundations separately; they do not
-restart historical validation or alter the preserved results.
+The Chapter 2 scientific checkpoint is historical. The ordered-crossing change and Chapter 3 work have not been evaluated against the withheld cohort.
 
 ## Testing
 
