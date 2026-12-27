@@ -16,6 +16,50 @@ The current understanding of how the lessons fit together. Later clarifications 
 
 The combined picture of market conditions at a given time, updated as new evidence becomes available. The same candle can carry different implications in different contexts.
 
+**Structural level**
+
+The scale of a swing within a chart, such as short, medium or long. Several levels can coexist on one timeframe.
+
+**Timeframe**
+
+The period represented by each candle on a chart. A reversal on one timeframe can be a pullback on another.
+
+**Parent move**
+
+The particular directional leg the strategy considers following. Its starting point, direction and scale give meaning to the correction under study.
+
+**Correction**
+
+A move against the selected parent or a pause within it. Recognising its start opens a period of observation. Recognising its end is a separate judgment.
+
+**Defence**
+
+The level whose effective breach calls a particular interpretation into question. The parent move and its correction can have separate defences.
+
+**Uncertain interpretation**
+
+More than one reading remains plausible from the evidence available. A feature can be clear on one level while its meaning on another remains uncertain.
+
+**Insufficient evidence**
+
+A required observation is missing. For example, a candle that crosses both boundaries may not reveal which one it crossed first.
+
+**Feature identification**
+
+Recognising a market feature from the evidence available at the time. A calculation that takes the feature's identity or location as an input checks a supplied interpretation and cannot establish independent recognition.
+
+**Confirmation time**
+
+The earliest time at which the required evidence for a feature is available. A swing can be marked on an earlier candle than the one that confirms it.
+
+**Market replay**
+
+Revealing historical market observations in sequence so each decision uses only what would have been available live at that instant.
+
+**Reference annotation**
+
+An independently marked example used to check what was identified, what was missed and what was marked incorrectly. It stays hidden during identification.
+
 **Course rule**
 
 A condition or decision the instructor explicitly teaches. A chart example can illustrate a rule without specifying all its boundaries.
@@ -47,3 +91,11 @@ A secondary research idea built from course concepts with its own trading rules 
 **Net profitability**
 
 Positive aggregate trading results after costs, including commissions, fees and execution slippage. This is evaluated independently of course fidelity.
+
+**Trade journal**
+
+The lasting record of each trade, including open positions, wins, losses and break-even exits. Preserve the reasons and observations available at each decision. Judge whether the strategy was followed separately from whether the trade made money.
+
+**Paper trading**
+
+Simulated execution as the market unfolds. Keep it separate from historical or synthetic replay. Assess stability after costs before considering a funded account.

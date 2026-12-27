@@ -292,19 +292,20 @@ def test_rejects_duplicate_or_decreasing_timestamps_with_row_number(
 def test_rejects_empty_data(tmp_path: Path) -> None:
     path = write_csv(tmp_path, "timestamp,open,high,low,close\n")
 
-    with pytest.raises(ValueError, match="1 through 250"):
+    with pytest.raises(ValueError, match="at least one"):
         call_loader(path, instrument="MNQ", timeframe="1m")
 
 
-def test_rejects_251_rows_with_row_number_without_truncating(tmp_path: Path) -> None:
+def test_loads_beyond_250_rows_without_truncating(tmp_path: Path) -> None:
     rows = ["timestamp,open,high,low,close"]
     for index in range(251):
         timestamp = datetime(2026, 8, 28, tzinfo=timezone.utc) + timedelta(minutes=index)
         rows.append(f"{timestamp.isoformat()},100,102,99,101")
     path = write_csv(tmp_path, "\n".join(rows) + "\n")
 
-    with pytest.raises(ValueError, match=r"row 252: .*1 through 250"):
-        call_loader(path, instrument="MNQ", timeframe="1m")
+    window = call_loader(path, instrument="MES", timeframe="1m")
+    assert len(window.candles) == 251
+    assert window.candles[-1].timestamp == timestamp
 
 
 def test_preserves_nonminute_gaps_and_does_not_sort_rows(

@@ -99,8 +99,8 @@ class OfflineMarketWindow:
             raise ValueError("instrument must be non-empty")
         if not self.timeframe:
             raise ValueError("timeframe must be non-empty")
-        if not 1 <= len(self.candles) <= 250:
-            raise ValueError("candles must contain 1 through 250 observations")
+        if not self.candles:
+            raise ValueError("candles must contain at least one observation")
         for previous, current in zip(self.candles, self.candles[1:]):
             if not previous.timestamp < current.timestamp:
                 raise ValueError("candle timestamps must be strictly increasing")

@@ -151,25 +151,18 @@ def test_window_preserves_dense_input_metadata_without_sorting() -> None:
     assert [window.start_index + i for i in range(len(window.candles))] == [40, 41]
 
 
-@pytest.mark.parametrize("count", [0, 251])
-def test_window_rejects_outside_approved_size(count: int) -> None:
-    """The validation window must reject, never trim, out-of-range input."""
-
-    candles = tuple(observation(i) for i in range(count))
-
-    with pytest.raises(ValueError, match="1 through 250"):
-        OfflineMarketWindow("MNQ", "1m", 0, candles)
+def test_window_rejects_empty_history() -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        OfflineMarketWindow("MES", "1m", 0, ())
 
 
-def test_window_accepts_exactly_250_candles_without_truncation() -> None:
-    """The approved upper boundary remains fully available to downstream work."""
+def test_window_preserves_origin_beyond_the_display_window() -> None:
 
-    candles = tuple(observation(i) for i in range(250))
+    candles = tuple(observation(i) for i in range(300))
     window = OfflineMarketWindow("MNQ", "1m", 7, candles)
 
-    assert len(window.candles) == 250
-    assert window.candles[-1] == candles[-1]
-    assert window.start_index + len(window.candles) - 1 == 256
+    assert window.candles == candles
+    assert window.start_index + len(window.candles) - 1 == 306
 
 
 @pytest.mark.parametrize("field", ["instrument", "timeframe"])

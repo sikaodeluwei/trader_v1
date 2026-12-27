@@ -14,6 +14,10 @@
 | [8 · Momentum](chapter-8.md) | Did the selected leg make sustained progress? | [Find unfilled price intervals and score supplied judgments](../../trading/definitions/momentum.py). |
 | [9 · Reversals](chapter-9.md) | Which level or timeframe changed direction? | Compare the reversal examples with the existing SMS evaluator and the approved Chapter 2 exceptions. |
 
+## Strategy examples
+
+[Episodes 278 and 279](strategy-278-279.md) connect the foundation lessons to the instructor's trend and pullback method. The worked examples distinguish the larger direction, a developing correction and a possible entry. The application recording also includes a participant's alternative entry.
+
 ## How the lessons fit together
 
 Consider a large rising candle near the upper edge of a possible range.

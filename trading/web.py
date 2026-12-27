@@ -1,0 +1,88 @@
+"""Run the private, dependency-free MES replay at http://127.0.0.1:8765/."""
+
+import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from trading.analysis.replay import Replay, example_bars
+from trading.data.ohlc_csv_loader import load_ohlc_market_window
+from trading.journal import Journal
+
+
+ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+          "/style.css": ("style.css", "text/css")}
+
+
+def server(replay: Replay, journal: Journal, port=8765):
+    class Handler(BaseHTTPRequestHandler):
+        def respond(self, body, status=200, mime="application/json"):
+            if mime == "application/json":
+                body = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy",
+                             "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def local(self, *, landing=False):
+            host = f"127.0.0.1:{self.server.server_port}"
+            return (self.headers.get("Host") == host
+                    and self.headers.get("Origin", "http://" + host) == "http://" + host
+                    and (landing or self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none")))
+
+        def do_GET(self):
+            if not self.local(landing=self.path == "/"):
+                return self.send_error(403)
+            url = urlsplit(self.path)
+            if url.path in ASSETS:
+                name, mime = ASSETS[url.path]
+                return self.respond((Path(__file__).parent / "static" / name).read_bytes(), mime=mime)
+            if url.path == "/journal":
+                return self.respond(journal.history())
+            if url.path == "/snapshot":
+                try:
+                    cursor = parse_qs(url.query).get("cursor", [min(210, len(replay.bars))])[0]
+                    return self.respond(replay.snapshot(int(cursor)))
+                except ValueError as error:
+                    return self.respond({"error": str(error)}, 400)
+            self.send_error(404)
+
+        def do_POST(self):
+            if not self.local() or self.path != "/journal" or self.headers.get_content_type() != "application/json":
+                return self.send_error(403)
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 8192:
+                    raise ValueError("Invalid request size.")
+                request = json.loads(self.rfile.read(size))
+                if not isinstance(request, dict):
+                    raise ValueError("Expected a journal record.")
+                journal.record(replay.snapshot(request.get("cursor")), request)
+                self.respond(journal.history())
+            except ValueError as error:
+                self.respond({"error": str(error)}, 400)
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", type=Path, help="Local MES 5m CSV with timezone-aware bar start times")
+    parser.add_argument("--db", type=Path, default=Path.home() / ".trader-v1" / "journal.sqlite3")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    bars = (load_ohlc_market_window(args.csv, instrument="MES", timeframe="5m").candles
+            if args.csv else example_bars())
+    replay = Replay(bars, synthetic=args.csv is None)
+    with server(replay, Journal(args.db), args.port) as http:
+        print(f"{replay.source} replay at http://127.0.0.1:{http.server_port}/", flush=True)
+        http.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

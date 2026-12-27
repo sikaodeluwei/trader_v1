@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Trader · MES replay</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap">
+  <strong class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#2358dd"/><path d="M8 24L15 14L21 21L28 10M22 10H28V16" stroke="white" stroke-width="2.6" stroke-linejoin="round" fill="none"/></svg>Trader</strong>
+  <nav><button id="market" class="active">Market replay</button><button id="history">Journal <span id="count"></span></button></nav>
+  <small class="local">Local only</small>
+</div></header>
+<main class="wrap">
+<div id="error" role="alert" hidden></div>
+<section id="workspace" hidden>
+  <div class="heading row">
+    <div><h1>MES <span>Micro E-mini S&amp;P 500</span></h1>
+    <div class="row"><span id="source" class="badge"></span><small id="asof"></small></div></div>
+    <div class="price"><strong id="last"></strong><small id="change"></small></div>
+  </div>
+  <div class="layout">
+    <article>
+      <div class="tools row">
+        <div class="switch"><button id="five" class="active">5m</button><button id="thirty">30m</button></div>
+        <div id="layers" class="row">
+          <label><input type="checkbox" value="isolated">Isolated</label>
+          <label><input type="checkbox" value="short" checked>Short</label>
+          <label><input type="checkbox" value="medium" checked>Medium</label>
+          <label><input type="checkbox" value="long">Long</label>
+        </div>
+        <div class="zoom"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button></div>
+      </div>
+      <div id="ohlc"></div>
+      <svg id="chart" role="img" aria-label="MES candles with selected feature layers"></svg>
+      <div class="explain row"><span id="explanation"></span><button id="flag">Flag feature</button></div>
+      <div class="controls row">
+        <button id="back" aria-label="Previous candle">◀</button>
+        <button id="play" class="primary">▶ Play</button>
+        <button id="next" aria-label="Next candle">▶</button>
+        <input id="seek" type="range" min="1" aria-label="Replay candle">
+        <span id="progress"></span>
+      </div>
+    </article>
+    <aside>
+      <article class="panel">
+        <h2>Market structure</h2>
+        <div class="row status">30m context <b id="parent"></b></div>
+        <svg id="overview" role="img" aria-label="Completed 30-minute bars"></svg>
+        <div class="row status">5m execution <b id="child"></b></div>
+        <p>Based on the last four short-term swings on each chart. A direction alone gives no entry signal.</p>
+      </article>
+      <article class="panel">
+        <h2>Replay trade</h2>
+        <p id="position"></p>
+        <textarea id="reason" maxlength="500" rows="2" placeholder="Why take this trade?" aria-label="Trade reason"></textarea>
+        <div class="actions row"><button id="buy">Long</button><button id="sell">Short</button><button id="close" class="primary" hidden>Close trade</button></div>
+        <p id="fill">Simulated at the 5m close. Excludes costs and slippage.</p>
+      </article>
+    </aside>
+  </div>
+</section>
+<section id="log" hidden>
+  <div class="heading"><h1>Journal</h1><small>Saved locally across replay sessions. Results are gross points per contract.</small></div>
+  <article class="panel"><h2>Replay trades</h2><div id="trades"></div></article>
+  <article class="panel"><h2>Feature reviews</h2><div id="reviews"></div></article>
+</section>
+<div id="notice" role="status"></div>
+</main>
+<dialog id="review">
+  <h2>Flag a feature</h2><p id="selected"></p>
+  <div class="row">
+  <select id="layer" aria-label="Feature"><option value="isolated">Isolated point</option><option value="short">Short swing</option><option value="medium">Medium swing</option><option value="long">Long swing</option></select>
+  <select id="issue" aria-label="Issue"><option>Missed</option><option>Incorrect</option></select>
+  </div>
+  <textarea id="comment" maxlength="500" rows="3" placeholder="What should appear here?" aria-label="Review note"></textarea>
+  <div class="actions row"><button id="cancel">Cancel</button><button class="primary" id="save">Save review</button></div>
+</dialog>
+</body>
+</html>

@@ -47,7 +47,7 @@ The first path reaches the final low before the final high. Choosing the first g
 - 09:15–12:05. Scale is relative to the chosen reference movement. At about 10:45 the instructor cautions against forcing a uniquely exact chart period.
 - 13:25–16:25. The choice affects holding horizon, context and exposure. The top-down review and example spacing between charts are study habits. The slides do not supply mandatory position sizes for a strategy.
 
-**Code.** A period label and a selected SHORT, MEDIUM or LONG line are independent. The offline engine does not automatically choose a chart or synchronize several charts. Preserve the chart period when recording every judgment.
+**Code.** A period label and a selected SHORT, MEDIUM or LONG line are independent. Replay synchronises the 5m and 30m charts while each chart keeps its own hierarchy. Preserve the chart period when recording every judgment.
 
 ## 2.5 · Short-term line (短期结构)
 
@@ -80,7 +80,7 @@ The first path reaches the final low before the final high. Choosing the first g
 ## 2.8 · Common mistakes (级别划分的常见错误)
 
 - 02:55–10:35. Revisit 2.2 and 2.5 drawings. Redraw the line at one level before judging a break. SMS marks a possible transition and says nothing definite about its eventual distance.
-- 11:35–17:05. Changing how many bars represent the same move can change visible intermediate points. The instructor uses a 250-bar viewing guideline and switches charts. The project's 250-bar offline window does not choose the correct chart automatically.
+- 11:35–17:05. Changing how many bars represent the same move can change visible intermediate points. The instructor uses a 250-bar viewing guideline and switches charts. Replay keeps earlier structure even when those bars scroll out of view.
 - 19:05–20:45. A hypothetical break above point 5 would confirm the candidate at 6 in the illustrated scenario. In the second sketch the immediate creator at 3 can disappear if merged into 2. A break of 3 alone then looks very different in the two drawings.
 - 23:45–24:45. The instructor clarifies the apparent double standard. Keep the internal structure visible while the outer extreme remains unresolved. Simplification after the outcome can be appropriate. A potential setup can disappear. Replaying a final drawing as though it existed earlier would erase the decision the trader actually faced.
 

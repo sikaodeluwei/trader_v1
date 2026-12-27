@@ -113,6 +113,4 @@ def load_ohlc_market_window(
                 if not previous.timestamp < current.timestamp
             )
             raise ValueError(f"row {offending_row}: {message}") from error
-        if "1 through 250" in message and row_numbers:
-            raise ValueError(f"row {row_numbers[-1]}: {message}") from error
         raise

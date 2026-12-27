@@ -9,7 +9,7 @@ __pycache__/
 *.csv
 MNQ*.txt
 private-data/
-validation/mnq_5m_successor_v2/frozen/
-validation/mnq_5m_successor_v2/oracles/
-validation/mnq_5m_successor_v2/production/
-validation/mnq_5m_multiwindow/cases/
+/validation/
+*.sqlite*
+*.db
+*.db-*

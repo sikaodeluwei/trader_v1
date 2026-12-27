@@ -860,8 +860,8 @@ def load_ground_truth(path: str | Path) -> GroundTruthCase:
     if len(source_hash) != 64 or any(character not in "0123456789abcdef" for character in source_hash):
         raise ValueError("ground truth.source.sha256 must be a lowercase SHA-256 digest")
     candle_count = _integer(source_value["candle_count"], "ground truth.source.candle_count")
-    if not 1 <= candle_count <= 250:
-        raise ValueError("ground truth.source.candle_count must be 1 through 250")
+    if candle_count < 1:
+        raise ValueError("ground truth.source.candle_count must be positive")
     source = GroundTruthSource(
         market_data_file=_string(source_value["market_data_file"], "ground truth.source.market_data_file"),
         sha256=source_hash,

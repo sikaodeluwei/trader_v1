@@ -1,0 +1,50 @@
+# Strategy overview · Episodes 278 and 279
+
+The instructor looks for a larger move worth following, then watches for the smaller move against it to end. A rising leg can be the correction of a decline. The two labels belong together. This review uses chart samples, selected Mandarin narration and the on-screen checklists. Times are approximate. These examples describe the method and its open questions. They do not establish results on unseen data.
+
+## 278 · Explanation (讲解篇)
+
+**01:12–03:45.** For intraday work the instructor recommends a 30-minute trend chart with a five-minute execution chart. Start by choosing the larger trend (大趋势). The answers depend on which move was selected. The diagram mentions candles and MACD for locating the origin, and EMA21, EMA55 and EMA144 as direction references. It gives no universal moving-average crossover trigger.
+
+| Question | Larger move | Smaller counter-move |
+|---|---|---|
+| Where does it start? | Identify the parent leg and its starting extreme. | Start from the parent's turning area. Isolate this part of the execution chart. |
+| Which direction? | Up, down or unclear. No direction means stand aside. | Must oppose the parent for this setup. |
+| Which phase? | Avoid an exhausted parent. | Prefer a late correction. Earlier stages can be watched. |
+| How strong? | 8–10 preferred, 5–7 requires confirmation, 1–4 unsuitable. | 1–4 favours the illustrated aggressive entry, 5–7 calls for confirmation, 8–10 prompts reassessment. |
+| What scale? | Larger than the trend chart's scale is preferred, equal is discretionary, smaller is rejected on that chart. | Must be smaller than the parent. If the comparison fails, return to the larger chart. |
+| Which level invalidates it? | Identify the defence (防守位) and evaluate a genuine break. | Identify the correction's own defence separately. Breaking it can signal the correction is ending. |
+| What appears next? | Has a counter-move begun? | Has a qualifying entry signal appeared? |
+
+**03:56–05:59.** Distinguish a raw crossing from an effective loss of the larger defence. In a decline the instructor watches for a first high (高1), mirrored by a first low (低1) in a rise. That prompts inspection of the execution chart. At 05:16–05:48 the alternatives are long bias, short bias and watch only. Watch only ends the evaluation for now. A fresh parent extreme can invalidate the specific pullback under study while the larger direction remains intact. At 12:30–12:43 losing a bias does not establish the opposite bias.
+
+**06:46–08:30.** Compare both moves using the table above. Key levels on both charts and imbalance areas provide location references. The instructor wants evidence that the correction is ending, potentially on a finer chart. His signal diagram distinguishes two combinations.
+
+| Parent and correction | Illustrated signal alternatives | Further attempt after a loss |
+|---|---|---|
+| Strong parent, simple correction | First high/low or class-one buy/sell point | At most one further attempt with fresh evidence |
+| Weak parent, complex correction | Second high/low or class-three buy/sell point | None |
+
+The diagram does not say how to handle every mixed pairing. Its “weak” wording needs reconciliation with the earlier exclusion of 1–4 point parents. Do not equate the two mechanically. At 16:21–16:40 the instructor distinguishes these class-one and class-three points from similarly named Granville rules. The signal-bar lesson 0637 and Episode 199 are referenced around 08:00. The exact counting and trigger criteria remain open.
+
+**08:31–09:14 and 23:28–23:54.** The diagram offers the signal bar's extreme or the larger defence for protection. T1 refers to the previous parent extreme. T2 considers a projected equal leg or tracking the developing move's new defence. The explanation uses risk to determine size and initially rules out intermediate size changes. Later narration mentions reducing exposure while trailing. The rule for dividing a position, time-based exception shown as XX hours, and exact treatment of wick versus close need clarification. Keep these choices out of feature recognition.
+
+**Gold replay, 10:50–24:00.** The chart actually uses one hour and 15 minutes. At 11:13–12:45 the instructor relates the decline to a MACD zero crossing, checks divergence and draws a defence near an earlier consolidation. At 13:08–14:48 he isolates the rising correction and focuses on its start. At 16:40–18:20 the first illustrated short loses. The instructor acknowledges at 19:08–19:20 that the example was selected in advance. At 19:20–20:45 a second attempt is allowed, yet stronger opposing momentum prompts waiting while the larger defence holds. He revisits the second low and possible double top before acting. The subsequent move cannot make the first signal retrospectively invalid.
+
+## 279 · Application (应用篇)
+
+| Time | Decision shown in the exercise | Implication for review |
+|---|---|---|
+| 04:16–06:22 | A student and instructor discuss unfilled imbalances and the decline's scale on the hourly chart. The selected leg is judged too small there. They inspect 30 minutes. | Preserve the original hourly rejection when recording the revised chart choice. |
+| 07:28–08:40 | A near return of MACD toward zero informs the student's choice of consolidation. The larger defence sits above it. The correction's beginning is debated around a bottom fractal and containment. | Distinguish observed prices from the judgment about which consolidation matters. Keep the approved [Chapter 2](chapter-2.md) rules visible. |
+| 08:49–11:47 | A strong, non-late 30-minute decline contains a rising five-minute correction rated around six. The correction's defence and the entry signal are discussed separately. | Show the two moves side by side. The parent can remain bearish during a rising correction. |
+| 11:58–14:39 | They discuss an engulfing bar, T1 near a prior extreme, a close versus a wick, a choice of leg for T2 and a higher-timeframe key level. | The reference price and selected leg affect the projection. Keep their meanings visible. |
+| 16:27–18:33 | The student describes a different management preference, then proposes a 0.62 retracement entry. | Preserve speaker attribution. This is a separate approach in the example. |
+| 21:41–25:54 | They distinguish the two entries and their outcomes, revisit the larger scale and explicitly contrast the instructor's signal bar (金K) with the 0.62 entry. | Compare decision quality using the chart available at that moment. The participant's result does not change the instructor's rules. |
+
+## What the foundations must provide
+
+- A common replay time across charts, with the visible chart extent independent of the history used to identify swings. A later candle cannot change what was known at an earlier decision.
+- For each leg, its origin, direction, phase, momentum, scale and defence. Separate the observation that a correction began from evidence of its end and any subsequent entry decision.
+- [Chapter 3](chapter-3.md) covers range scale. [Chapters 4](chapter-4.md) and [5](chapter-5.md) help interpret shapes in context. [Chapter 6](chapter-6.md) distinguishes pullbacks. [Chapter 7](chapter-7.md) separates crossing and follow-through. [Chapter 8](chapter-8.md) supplies momentum evidence. [Chapter 9](chapter-9.md) separates reversal structures from subsequent outcomes.
+- The current analyzer builds structural levels from supplied candles. It still needs a selected segment for trend evaluation and supplied boundary points for structural breaks. A supplied MACD series or a score calculated from labels does not demonstrate that the program independently found the parent, correction or signal. These gaps should be visible on the review chart.
