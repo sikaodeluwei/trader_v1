@@ -1,6 +1,8 @@
 # Supporting videos for the trading strategy
 
-These nine recordings supplement [Episodes 278 and 279](strategy-278-279.md). The review used full local audio/video decoding, timestamped Mandarin speech recognition, distributed chart frames and closer inspection of selected slides and audio. Times are approximate. Automated transcripts can confuse similar-sounding technical terms. This is a sampled review, without a complete human transcription. The notes distinguish examples from default rules. They establish no performance result.
+These eleven recordings supplement [Episodes 278 and 279](strategy-278-279.md). The review used full local audio/video decoding, timestamped Mandarin speech recognition, distributed chart frames and closer inspection of selected slides and audio. Times are approximate. Automated transcripts can confuse similar-sounding technical terms. This is a sampled review, without a complete human transcription. The notes distinguish examples from default rules. They establish no performance result.
+
+**Coverage for feature review.** [Chapter 1](chapter-1.md), Episode 173 and the strategy examples already supply entry cases to test. Episodes 02, 50, 240 and 252 supply multiple exit examples. Episodes 199 and 205 are optional references. Revisit them if a specific disputed example needs more evidence. Which exit policy to use for a single contract remains a strategy decision.
 
 ## Episode 173 · Signals, entries and invalid examples
 
@@ -14,7 +16,29 @@ These nine recordings supplement [Episodes 278 and 279](strategy-278-279.md). Th
 
 **06:55–08:40.** Inside bars and dojis delay the break. At 08:18–08:27 the instructor explicitly says he has not tested the permitted gap. “Up to three” is a suggestion. Do not silently skip intervening candles or label the delayed example a clean first attempt.
 
-**08:58–10:40.** Compare candle bodies for engulfing. A valid first attempt can lose. Around 10:03–10:33 a bullish engulf that itself breaks the prior high can play both roles. Waiting for a further bar in every case would miss this example. Same-area counting and an effective trend bar remain open. Episode 199 is the next relevant source.
+**08:58–10:40.** Compare candle bodies for engulfing. A valid first attempt can lose. Around 10:03–10:33 a bullish engulf that itself breaks the prior high can play both roles. Waiting for a further bar in every case would miss this example. Same-area counting and the strength required of an effective trend bar remain open.
+
+## Genuine and false breakouts · Likely Episode 92
+
+The 18:12 recording is named `mp4`. Its opening question matches the title referenced by Episode 252 at 02:14. Neither the filename nor container metadata gives an episode number.
+
+**00:13–01:29 and 02:23–05:08.** The instructor separates whether a break looks credible from whether there is room to the next obstacle. At 01:06–01:18 he explicitly says the outcome cannot be known before subsequent price action. The 15-minute example combines weakening downward pushes with emerging upward strength. An early move can favour continuation, while an exhausted move raises suspicion of failure.
+
+**05:44–09:24.** Judge the completed candle. Around 06:10–07:25 the same upward push looks different once the close, weakening MACD and nearby resistance are visible. A channel overshoot that fails to hold illustrates another possible failure. Keep the specific boundary and timeframe attached to each observation.
+
+**09:24–12:49.** A large high-volume move near a range edge can still return inside. At 11:37–12:23 the same path admits two readings, a breakout with a retest or a failed break followed by another failure. Preserve the sequence of closes and retests for review. [Chapter 7](chapter-7.md) already separates the initial crossing, close and subsequent follow-through.
+
+**12:49–17:17.** The instructor discusses volume and a multi-timeframe third-buy example. Around 14:41–16:13 he mentions stock heuristics of a 3% candle crossing a key level or holding beyond a level for three trading days. He explicitly questions the percentage rule at 15:33. Neither becomes a MES threshold. The later compression sketch is another example, without a universal test for an effective break of the Episode 252 defence.
+
+## Episode 223 · Trend maturity
+
+**01:48–04:09.** Identify the move being judged. The S&P example distinguishes a decline, a subsequent rise and a smaller rise inside it. [Episode 278](strategy-278-279.md) treats an exhausted parent and a late correction differently, so each needs its own scope.
+
+**04:09–06:45.** Include as much relevant history as possible within 250 visible candles. For the blue fast MACD line above zero, locate the price low before its upward zero crossing. Below zero, locate the price high before the downward crossing. Use the latest available candle as the current endpoint. The example rejects an earlier low across another zero crossing and distinguishes the candle extreme from the indicator extreme. The 250 bars describe the chart exercise, independent of indicator warm-up.
+
+**06:45–10:36.** A fast-line peak above zero needs a later bearish crossover with the signal line. A trough below zero needs a bullish crossover. Match each to the corresponding swing in price. Around 07:48–08:12 the first price high precedes the indicator peak. Higher price highs A/B/C with lower peaks 1/2/3 suggest maturity. Consolidation with renewed continuation and reversal both remain possible.
+
+**11:10–14:49.** The hourly Bitcoin example narrows 504 visible candles to 186. At 12:59–13:39 price low A is visibly displaced from MACD trough 1. Price makes a lower low while the indicator makes a higher low. Around 14:25 the instructor acknowledges ambiguous zero-line tangles and competing choices of extrema. The replay's completed histogram runs are a comparison aid. A specific test for future review is whether each run captures the corresponding isolated price swing when the two extremes are far apart.
 
 ## Episodes 304 and 306 · MACD and structural scale
 
