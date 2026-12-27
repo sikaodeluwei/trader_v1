@@ -13,6 +13,16 @@ To replay your own local five-minute MES history, run `python -m trading.web --c
 3. Enter a reason to simulate one MES long or short at the current five-minute close. Advance at least one bar and record the exit reason. **Journal** keeps every open and closed trade, including losses and flat exits. Gross points exclude costs, latency and slippage. Replay outcomes cannot prove profitability.
 4. Restart with the same data to reopen a position at its entry. A changed file creates a separate replay. The SQLite journal defaults to `~/.trader-v1/journal.sqlite3` outside the repository. Use `--db` to choose a different private location. Keep recordings, exports, journals and credentials out of Git.
 
+## Inspect historical features
+
+To review a private [NinjaTrader minute export](https://static.ninjatrader.com/support/helpGuides/nt8/exporting.htm), run `python -m trading.web --mnq-history "private-data/MNQ 09-26.Last.txt" --port 8767` with the actual path to an MNQ Last file. Open [MNQ feature review](http://127.0.0.1:8767/). This mode accepts feature flags and blocks trade records. It assumes UTC end-of-minute stamps and groups only five consecutive minutes into each bar.
+
+- Hover or click either chart panel to inspect the same bar. Select **Engulfing** for body patterns, **Open gaps** for remaining price intervals or **EMA** for the 21/55/144 averages. The candle inspector separates wick breaks, closes and three subsequent observations of a crossed key level.
+- On the MACD panel, blue is DIF and orange is DEA. A dot shows a crossover. Purple highlights weaker DIF, peak or area across two completed runs with a new price extreme. These are candidate comparisons.
+- Select **Short**, **Medium** or **Long** under swing review to inspect the current chart reading. The candidate leg uses the preceding opposite pivot as a possible defence. A break of that pivot is a possible shift in structure (SMS). A break of the prior trend extreme following a counter-turn is a possible continuation (BMS). No entry or reversal decision is automatic.
+
+See the [supporting lesson review](docs/course-review/strategy-aids.md) for timestamps, implementation assumptions and open questions.
+
 ## Optional read-only MES monitor
 
 Use only a NinjaTrader 8 chart whose data agreement permits personal local analysis. The [simulator trial](https://ninjatrader.com/trading-platform/trading-simulator/) is time-limited. The monitor cannot grant data access, start a trial, verify the subscription or place trades.

@@ -1,14 +1,16 @@
-"""Closed-bar MES replay. Timestamps denote the start of a bar in UTC."""
+"""Closed-bar replay. Timestamps denote the start of a bar in UTC."""
 
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from math import sin
 from random import Random
 
-from trading.definitions.market_structure import MarketSegment, classify_market_state
+from trading.definitions.momentum import find_unfilled_zones
 from .models import ClosedCandleObservation as Bar, OfflineMarketWindow, StructuralLevel
 from .offline import analyze_market_window
 from .segments import select_canonical_vertices
+from .swing_review import swing_review
+from .technical import candle_evidence, indicators
 
 STEP = timedelta(minutes=5)
 
@@ -46,45 +48,58 @@ def _mark(point):
     return dict(index=point.index, kind=point.kind.value, price=point.price)
 
 
-def _frame(bars, timeframe):
+def _frame(bars, timeframe, instrument):
     interval = STEP if timeframe == "5m" else 6 * STEP
     gaps = [i for i in range(1, len(bars))
             if bars[i].timestamp - bars[i - 1].timestamp != interval]
     result = dict(bars=[dict(time=b.timestamp.isoformat(), open=b.open, high=b.high,
                              low=b.low, close=b.close) for b in bars],
-                  state="unavailable", gaps=gaps, isolated=[], short=[], medium=[], long=[])
+                  state="unavailable", gaps=gaps, isolated=[], short=[], medium=[], long=[],
+                  candle=[], indicators=[], zones=[], structure={})
     if not bars:
         return result
     # Keep earlier features visible, but never confirm a swing across missing bars.
     for start, end in zip([0, *gaps], [*gaps, len(bars)]):
-        window = OfflineMarketWindow("MES", timeframe, start, bars[start:end])
-        _segment(result, window)
+        window = OfflineMarketWindow(instrument, timeframe, start, bars[start:end])
+        _segment(result, window, current=end == len(bars))
     return result
 
 
-def _segment(result, window):
-    hierarchy = analyze_market_window(window).hierarchy
+def _segment(result, window, *, current):
+    analysis = analyze_market_window(window)
+    hierarchy = analysis.hierarchy
+    result["candle"].extend(candle_evidence(analysis))
+    result["indicators"].extend(indicators(analysis.candles))
+    # A gap makes the status of any earlier open interval uncertain.
+    result["zones"] = [
+        dict(index=window.start_index + z.formed_at, kind=z.kind.name,
+             direction=z.direction.value, lower=z.lower, upper=z.upper)
+        for z in find_unfilled_zones([b.candle for b in analysis.candles])
+    ]
     result["state"] = "unavailable"
     result["isolated"].extend(dict(**_mark(r.point), basis=r.basis.value)
                               for r in hierarchy.isolated.recognitions)
     for level in StructuralLevel:
         points = [v.point for v in select_canonical_vertices(hierarchy, level)]
         result[level.value].extend(_mark(p) for p in points)
-        # Descriptive chart selection only. No parent leg or entry is inferred.
-        if level is StructuralLevel.SHORT:
-            recent = points[-4:]
-            if len(recent) == 4 and sum(p.kind.value == "high" for p in recent) == 2:
-                segment = MarketSegment(recent[0].index, recent[-1].index)
-                result["state"] = classify_market_state(segment, recent).value
+        if current:
+            result["structure"][level.value] = swing_review(analysis, level, points)
+    if current:
+        result["state"] = result["structure"]["short"]["state"]
 
 
 class Replay:
-    def __init__(self, bars: tuple[Bar, ...], *, synthetic: bool):
+    def __init__(self, bars: tuple[Bar, ...], *, synthetic: bool, instrument="MES"):
+        if instrument not in ("MES", "MNQ") or (instrument == "MNQ" and synthetic):
+            raise ValueError("Expected MES replay or local MNQ history.")
+        self.instrument = instrument
         self.source = "Synthetic" if synthetic else "Local CSV"
+        if instrument == "MNQ":
+            self.source = "MNQ history"
         self.bars = tuple(Bar(b.timestamp.astimezone(timezone.utc), b.open, b.high,
                               b.low, b.close) for b in bars)
         if not self.bars:
-            raise ValueError("Supply at least one closed MES bar.")
+            raise ValueError("Supply at least one closed bar.")
         digest = sha256(self.source.encode())
         for i, b in enumerate(self.bars):
             ts = b.timestamp
@@ -92,7 +107,7 @@ class Replay:
                 raise ValueError("Expected increasing five-minute bar start times.")
             prices = b.open, b.high, b.low, b.close
             if any(price % 0.25 for price in prices):
-                raise ValueError("MES prices must be in quarter points.")
+                raise ValueError(f"{instrument} prices must be in quarter points.")
             digest.update(f"{ts.isoformat()} {prices}\n".encode())
         self.dataset = digest.hexdigest()
 
@@ -102,9 +117,10 @@ class Replay:
         prefix = self.bars[:cursor]
         as_of = prefix[-1].timestamp + STEP
         parents = parent_bars(prefix)
-        thirty = _frame(parents, "30m")
+        thirty = _frame(parents, "30m", self.instrument)
         if parents and as_of - parents[-1].timestamp >= 12 * STEP:
             thirty["state"] = "unavailable"
+            thirty["structure"] = {}
         return dict(cursor=cursor, total=len(self.bars), dataset=self.dataset,
                     source=self.source, as_of=as_of.isoformat(),
-                    five=_frame(prefix, "5m"), thirty=thirty)
+                    instrument=self.instrument, five=_frame(prefix, "5m", self.instrument), thirty=thirty)

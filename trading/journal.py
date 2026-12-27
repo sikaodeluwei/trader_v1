@@ -8,7 +8,7 @@ from pathlib import Path
 
 def _context(snapshot):
     return json.dumps({
-        name: dict(state=snapshot[name]["state"], swings=[
+        name: dict(state=snapshot[name]["state"], structure=snapshot[name]["structure"], swings=[
             p for p in snapshot[name]["short"][-4:]
             if p["index"] >= max(snapshot[name]["gaps"], default=0)
         ])
@@ -53,6 +53,8 @@ class Journal:
 
     def record(self, snapshot, request):
         action = request.get("action")
+        if snapshot["instrument"] != "MES" and action != "review":
+            raise ValueError("Historical MNQ is for feature reviews only.")
         reason = request.get("reason")
         if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 500:
             raise ValueError("Add a reason of up to 500 characters.")
@@ -84,7 +86,8 @@ class Journal:
             elif action == "review":
                 frame, layer = request.get("frame"), request.get("layer")
                 index, issue = request.get("index"), request.get("issue")
-                if (frame not in ("five", "thirty") or layer not in ("isolated", "short", "medium", "long")
+                if (frame not in ("five", "thirty") or layer not in
+                        ("isolated", "short", "medium", "long", "candle", "indicators", "zones")
                         or issue not in ("Missed", "Incorrect") or type(index) is not int
                         or not 0 <= index < len(snapshot[frame]["bars"])):
                     raise ValueError("Select a visible candle and feature.")

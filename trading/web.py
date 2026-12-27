@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from trading.analysis.replay import Replay, example_bars
-from trading.data.ninjatrader import NinjaChart
+from trading.data.ninjatrader import NinjaChart, mnq_history
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
 from trading.journal import Journal
 
@@ -81,10 +81,13 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--csv", type=Path, help="Local MES 5m CSV with timezone-aware bar start times")
     source.add_argument("--ninjatrader", metavar="MM-YY", help="Observe a dated MES chart, read-only")
+    source.add_argument("--mnq-history", type=Path, help="Review a local MNQ Last minute export")
     parser.add_argument("--db", type=Path, default=Path.home() / ".trader-v1" / "journal.sqlite3")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    if args.ninjatrader:
+    if args.mnq_history:
+        replay = Replay(mnq_history(args.mnq_history), synthetic=False, instrument="MNQ")
+    elif args.ninjatrader:
         try:
             replay = NinjaChart(Path.home() / ".trader-v1", args.ninjatrader)
         except ValueError as error:

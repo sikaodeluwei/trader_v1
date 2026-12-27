@@ -30,7 +30,7 @@ p {margin:10px 0 0;line-height:1.55}
 .price small {display:block;font-weight:600}
 .layout {display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:18px;margin-bottom:24px}
 article,dialog {background:white;border-radius:13px;border:1px solid var(--line);box-shadow:0 2px 4px #26395705;overflow:hidden}
-.layout>article {display:flex;flex-direction:column}
+.layout>article {display:flex;flex-direction:column;align-self:start}
 .tools,.controls,.explain {padding:14px 20px}
 .tools {border-bottom:1px solid var(--line);gap:22px;flex-wrap:wrap}
 .switch {background:#eff2f8;padding:3px;border-radius:8px;gap:0}
@@ -47,10 +47,21 @@ input[type=checkbox] {width:15px;height:15px}
 #ohlc {padding:15px 20px 2px;font-size:12px;color:var(--muted);min-height:36px;white-space:pre-wrap}
 #chart,#overview {display:block;width:100%;height:clamp(352px,44vh,600px);cursor:crosshair;touch-action:pan-y}
 #chart {flex:1 0 auto}
+#studies {padding:10px 20px 0;gap:18px;flex-wrap:wrap}
+#studies label {color:var(--muted)}
+#chart:has(+ #macdReadout:not([hidden])) {height:clamp(270px,32vh,430px)}
+.study {font-size:12px;line-height:1.6;color:var(--muted);padding:9px 20px;border-top:1px solid var(--line)}
+#macdReadout {padding-bottom:0}
+#oscillator {display:block;width:100%;height:108px;cursor:crosshair}
+#macdReadout .dif {color:#2358dd}
+#macdReadout .dea {color:#a95900}
+#evidence span {display:block;white-space:pre-wrap}
+#waiting {margin-top:24px}
 #overview {height:100px;cursor:default;margin-top:4px}
 .explain,.controls {border-top:1px solid var(--line);justify-content:space-between;min-height:62px}
 .explain button {white-space:nowrap;color:var(--blue);padding:6px 10px}
 .controls {gap:8px;background:#fafbfe}
+#playback {order:-1;border-top:0;border-bottom:1px solid var(--line)}
 .controls button {padding:8px 12px;font-size:12px}
 .primary {background:var(--blue);border-color:var(--blue);color:white}
 .primary:hover {background:#1448bf}
@@ -62,6 +73,9 @@ aside {display:flex;flex-direction:column;gap:16px}
 h2 {font-size:17px;letter-spacing:-.25px}
 .status {justify-content:space-between;margin-top:13px;font-weight:500}
 .status b {background:#edf1f7;color:var(--muted)}
+#reviewTitle {margin-top:0}
+#scale {font-size:13px;padding:5px 9px}
+#crossing {color:var(--ink);font-weight:600}
 .uptrend,#buy {background:#e0f6f0!important;color:var(--up)!important}
 .downtrend,#sell {background:#ffebee!important;color:var(--down)!important}
 #buy {border-color:#afe4d9}
@@ -100,5 +114,7 @@ dialog select {margin-top:15px;flex:1;min-width:0}
  .price strong {font-size:19px}
  .price small,small {font-size:11px}
  #ohlc {padding:10px;font-size:11px}
+ #studies {padding:10px 10px 0;gap:10px}
+ .study {padding:8px 10px}
  #seek {margin:0}
 }

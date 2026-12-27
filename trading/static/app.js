@@ -42,13 +42,77 @@ async function run(task) {
   }
 }
 
+const averageColors={ema21:"#007b80",ema55:"#b47100",ema144:"#8752b4"};
+const pct=v=>Math.round(v*100)+"%";
+const valueOfLine=v=>v==null?"—":price(v);
+
+function evidence(f,i) {
+  const c=f.candle[i], m=f.indicators[i], g=c.geometry;
+  const shape=[c.side+" body "+pct(g.body_ratio), "upper wick "+pct(g.upper_wick_ratio),
+    "lower wick "+pct(g.lower_wick_ratio), "close at "+pct(g.close_position)];
+  if(c.overlap!=null) shape.push("overlap with prior two "+pct(c.overlap));
+  const facts=[];
+  if(c.inside) facts.push("Inside bar");
+  if(c.high_break) facts.push(c.close_above?"Closed above prior high":"Wick above prior high");
+  if(c.low_break) facts.push(c.close_below?"Closed below prior low":"Wick below prior low");
+  if(c.engulf) facts.push(c.engulf+" body engulf"+(c.same_bar_break?" with extreme break":""));
+  if(c.after_engulf) {
+    const e=c.after_engulf;
+    facts.push("After engulf · "+(e.aligned?"aligned body":"unaligned body")+
+      (e.crossed?" with extreme break":" without extreme break"));
+  }
+  if(c.confirmed) facts.push("Confirmed "+c.confirmed+" from prior bar");
+  for(const [role,p] of Object.entries(c.prior_levels))
+    facts.push("Prior "+role+" "+price(p.price)+(p.broken!=null?" (crossed)":""));
+  for(const e of c.breaks)
+    facts.push("First "+e.role+" break · "+(e.closed_beyond?"closed beyond":"pierce only"));
+  if(c.breaks.length>1) facts.push("Crossing order unknown");
+  for(const e of c.follow)
+    facts.push(e.role+" "+price(e.price)+" +"+e.bars_since+" · "+(e.beyond?"closed beyond":"no close beyond"));
+  if($("imbalances").checked) {
+    for(const z of f.zones.filter(z=>z.index===i))
+      facts.push(z.kind+" open at cursor "+price(z.lower)+"–"+price(z.upper));
+  }
+  const panel=$("evidence");
+  panel.replaceChildren();
+  function add(text) {
+    const line=document.createElement("span");
+    line.textContent=text;
+    panel.append(line);
+  }
+  add(shape.join(" · "));
+  if(facts.length) add(facts.join(" · "));
+  if($("averages").checked) {
+    const line=document.createElement("span");
+    for(const [key,color] of Object.entries(averageColors)) {
+      const item=document.createElement("strong");
+      item.style.color=color;
+      item.textContent=key.toUpperCase()+" "+valueOfLine(m[key])+"   ";
+      line.append(item);
+    }
+    panel.append(line);
+  }
+  const macd=$("macdReadout");
+  macd.innerHTML='MACD 12/26/9 · <strong class="dif">DIF '+valueOfLine(m.dif)+
+    '</strong> · <strong class="dea">DEA '+valueOfLine(m.dea)+'</strong>'+
+    (m.hist==null?" · Needs 34 consecutive bars":" · Histogram "+price(m.hist))+
+    (m.cross?" · DIF crossed "+(m.cross==="up"?"above":"below")+" DEA":"");
+  if(m.comparison && $("macd").checked) {
+    const x=m.comparison;
+    add("New "+x.side+" across completed MACD runs · "+price(x.previous.price)+" → "+price(x.current.price)+
+      (x.weaker.length?" · Weaker "+x.weaker.join(", "):" · No weakening")+" · Comparison only");
+  }
+}
+
 function inspect(i) {
   const f = data[frame], b = f.bars[i];
   if (!b) {
     $("ohlc").textContent = "";
+    $("evidence").textContent=$("macdReadout").textContent="";
     $("explanation").textContent = "Waiting for a completed bar.";
     return;
   }
+  evidence(f,i);
   $("ohlc").textContent = b.time.slice(5,16).replace("T"," ") + " UTC    " +
     ["open","high","low","close"].map(k=>k[0].toUpperCase()+" "+price(b[k])).join("    ");
   const notes = [];
@@ -73,6 +137,40 @@ function inspect(i) {
   $("explanation").textContent = pinned == null ? msg : b.time.slice(11,16)+" UTC · "+msg;
 }
 
+function plotLines(f,start,x,y,colors) {
+  let html="";
+  for(const [key,color] of Object.entries(colors)) {
+    let path="", move=true;
+    for(let i=start;i<f.indicators.length;i++) {
+      const v=f.indicators[i][key];
+      if(v==null) {move=true;continue;}
+      path+=(move?"M":"L")+x(i)+","+y(v);
+      move=false;
+    }
+    html+='<path d="'+path+'" stroke="'+color+'" stroke-width="1.5" fill="none"/>';
+  }
+  return html;
+}
+
+function oscillator(f,start,x,dx,right) {
+  const svg=$("oscillator"), mid=svg.clientHeight/2;
+  const visible=f.indicators.slice(start);
+  const extent=Math.max(.001,...visible.flatMap(m=>[Math.abs(m.dif),Math.abs(m.dea),Math.abs(m.hist)]));
+  const y=p=>mid-p/extent*(mid-9);
+  let html='<path d="M16,'+mid+'H'+right+'" stroke="#cfd8e6"/>'+
+    '<text x="'+(right+9)+'" y="'+(mid+4)+'" fill="#66788e" font-size="11">0</text>';
+  for(const m of visible) {
+    if(m.hist==null) continue;
+    const py=y(m.hist);
+    html+='<rect x="'+(x(m.index)-.34*dx)+'" y="'+Math.min(py,mid)+'" width="'+.68*dx+
+      '" height="'+Math.abs(py-mid)+'" fill="'+(m.hist>0?"#66c9b6":"#f1a0a9")+'"/>';
+    if(m.cross) html+='<circle cx="'+x(m.index)+'" cy="'+y(m.dif)+'" r="3" fill="'+
+      (m.comparison?.weaker.length?"#8b50c6":"#25364c")+'"><title>DIF cross '+m.cross+'</title></circle>';
+  }
+  if(pinned!=null) html+='<path d="M'+x(pinned)+',0v'+mid*2+'" stroke="#778baa" stroke-dasharray="4 3"/>';
+  svg.innerHTML=html+plotLines(f,start,x,y,{dif:"#2358dd",dea:"#cc7400"});
+}
+
 // Clip the display only after recognition has run on the entire revealed prefix.
 function chart(svg, f, mini=false) {
   const W=svg.clientWidth, H=svg.clientHeight;
@@ -81,12 +179,15 @@ function chart(svg, f, mini=false) {
   const end=f.bars.length, start=Math.max(0,end-(mini?42:zoom)), bars=f.bars.slice(start);
   if (!end) {
     svg.innerHTML='<text x="5%" y="50%" fill="#63758c" font-size="13">Waiting for complete bars</text>';
-    if (!mini) {hit=()=>null; inspect(null);}
+    if (!mini) {hit=()=>null; $("oscillator").replaceChildren(); inspect(null);}
     return;
   }
   const dx=(right-left)/Math.max(bars.length,12);
   const x=i=>left+(i-start+0.5)*dx;
-  const low=Math.min(...bars.map(b=>b.low)), high=Math.max(low+0.25,...bars.map(b=>b.high));
+  const averages=!mini && $("averages").checked;
+  const extra=averages?f.indicators.slice(start).flatMap(m=>Object.keys(averageColors)
+    .map(k=>m[k]).filter(v=>v!=null)):[];
+  const low=Math.min(...bars.map(b=>b.low),...extra), high=Math.max(low+0.25,...bars.map(b=>b.high),...extra);
   const y=p=>bottom-(p-low)/(high-low)*(bottom-top);
   let html="";
   const line=(x1,y1,x2,y2,c,dash="")=>{
@@ -108,13 +209,24 @@ function chart(svg, f, mini=false) {
       label(Math.max(24,x(i)),H-10,f.bars[i].time.slice(11,16));
     }
     if(pinned!=null) line(x(pinned),top,x(pinned),bottom,"#778baa","4 3");
+    if($("imbalances").checked) for(const z of f.zones) {
+      if(z.lower>high || z.upper<low) continue;
+      const from=x(Math.max(start,z.index)), y1=y(Math.min(high,z.upper));
+      html+='<rect x="'+from+'" y="'+y1+'" width="'+(right-from)+'" height="'+
+        (y(Math.max(low,z.lower))-y1)+'" fill="'+(z.direction==="uptrend"?"#089981":"#df5061")+
+        '" opacity=".14"><title>'+z.kind+' '+price(z.lower)+'–'+price(z.upper)+'</title></rect>';
+    }
+    if($("macd").checked) oscillator(f,start,x,dx,right);
   }
   bars.forEach((b,j)=>{
     const center=x(start+j), c=b.close>=b.open?"#079982":"#dd5265", width=Math.max(1,dx*.66);
     line(center,y(b.high),center,y(b.low),c);
+    if(!mini && $("engulfs").checked && f.candle[start+j].engulf)
+      label(center,b.close>b.open?y(b.low)+16:y(b.high)-10,"E",c);
     html+='<rect x="'+(center-width/2)+'" y="'+y(Math.max(b.open,b.close))+'" width="'+width+
       '" height="'+Math.max(1,Math.abs(y(b.open)-y(b.close)))+'" fill="'+c+'"/>';
   });
+  if(averages) html+=plotLines(f,start,x,y,averageColors);
   const gaps=f.gaps.filter(i=>i>start);
   for(const i of gaps) line(x(i)-dx/2,top,x(i)-dx/2,bottom,"#b97a11","3 4");
   for(const key of mini?["short"]:layers.filter(l=>l.checked).map(l=>l.value)) {
@@ -145,8 +257,36 @@ function chart(svg, f, mini=false) {
   svg.innerHTML=html;
 }
 
+function swingReview(f) {
+  const item=f.structure?.[$("scale").value];
+  $("reviewFrame").textContent=(frame==="five"?"5m":"30m")+" swing review";
+  $("leg").textContent=$("crossing").textContent="";
+  if(!item?.edges) {
+    $("edges").textContent="Waiting for two confirmed highs and lows at this level.";
+    return;
+  }
+  const {edges,leg}=item;
+  $("edges").textContent=names[item.state]+" · Last four swings form "+edges.shape+
+    " lines. Upper / lower slope "+signed(edges.upper)+" / "+signed(edges.lower)+" pts per bar.";
+  if(!leg) {
+    $("leg").textContent=item.unresolved?"Unresolved · "+item.unresolved.replaceAll("_"," "):
+      "No directional leg selected. Lines alone cannot confirm a range or channel.";
+    return;
+  }
+  const time=i=>f.bars[i].time.slice(11,16);
+  $("leg").textContent="Candidate "+leg.direction+" leg · "+time(leg.origin)+" to "+time(leg.extreme)+
+    " UTC. Prior opposite pivot "+price(leg.defence)+", extreme "+price(leg.price)+".";
+  const events={pullback_only:"Pullback · Both boundaries held",sms_confirmed:"SMS · Prior pivot crossed",
+    parent_continued:"Continuation · Extreme crossed",bms_confirmed:"BMS · Extreme crossed after pullback",
+    pending:"Waiting for the next candle"};
+  $("crossing").textContent=events[leg.status]+(leg.event==null?"":" on "+time(leg.event)+" bar");
+}
+
 function draw() {
   if(!data || $("workspace").hidden) return;
+  swingReview(data[frame]);
+  $("macdReadout").hidden=!$("macd").checked;
+  $("oscillator").toggleAttribute("hidden",!$("macd").checked);
   chart($("chart"),data[frame]);
   chart($("overview"),data.thirty,true);
   $("flag").disabled=!data[frame].bars.length;
@@ -220,6 +360,12 @@ async function load(cursor) {
     return;
   }
   data=update;
+  if(data.instrument==="MNQ") {
+    document.title="Trader · MNQ feature review";
+    $("instrument").innerHTML="MNQ <span>Micro E-mini Nasdaq-100</span>";
+    $("simulation").hidden=true;
+    $("practice").hidden=false;
+  }
   position=journal.trades.find(t=>t.dataset===data.dataset && t.exit===null);
   if(position && (!cursor || data.cursor<position.entry_bar)) data=await request("/snapshot?cursor="+position.entry_bar);
   pinned=null;
@@ -300,6 +446,13 @@ $("chart").onmousemove=e=>{if(pinned==null) inspect(hit(e)??data[frame].bars.len
 $("chart").onmouseleave=()=>inspect(pinned??data[frame].bars.length-1);
 $("chart").onclick=e=>{pause();const i=hit(e);pinned=pinned===i?null:i;draw();};
 layers.forEach(l=>l.onchange=draw);
+$("scale").onchange=()=>{
+  const layer=layers.find(l=>l.value===$("scale").value);
+  layer.checked=true;
+  draw();
+};
+document.querySelectorAll("#studies input").forEach(l=>l.onchange=draw);
+for(const event of ["onmousemove","onmouseleave","onclick"]) $("oscillator")[event]=$("chart")[event];
 for(const id of ["five","thirty"]) $(id).onclick=()=>{
   $(frame).classList.remove("active");
   frame=id;

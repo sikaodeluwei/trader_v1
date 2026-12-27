@@ -1,11 +1,34 @@
 """Follow a local MesChart snapshot without assuming its data entitlement."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import re
 
 from trading.analysis.replay import Replay, STEP
+from trading.analysis.models import ClosedCandleObservation as Bar
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
+
+
+def mnq_history(path: Path) -> tuple[Bar, ...]:
+    """Group a NinjaTrader Last minute export. Only complete UTC buckets count."""
+    minute = timedelta(minutes=1)
+    previous = None
+    group = []
+    bars = []
+    with path.open(encoding="utf-8-sig") as source:
+        for line in source:
+            stamp, o, h, low, c, _volume = line.strip().split(";")
+            end = datetime.strptime(stamp, "%Y%m%d %H%M%S").replace(tzinfo=timezone.utc)
+            if end.second or (previous is not None and end <= previous):
+                raise ValueError("Expected increasing UTC minute closes.")
+            if previous is None or end - previous != minute or previous.minute % 5 == 0:
+                group = []
+            group.append(Bar(end - minute, float(o), float(h), float(low), float(c)))
+            previous = end
+            if end.minute % 5 == 0 and len(group) == 5:
+                bars.append(Bar(end - STEP, group[0].open, max(b.high for b in group),
+                                min(b.low for b in group), group[-1].close))
+    return tuple(bars)
 
 
 class NinjaChart:

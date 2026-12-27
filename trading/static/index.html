@@ -19,7 +19,7 @@
 <article class="panel" id="waiting" hidden></article>
 <section id="workspace" hidden>
   <div class="heading row">
-    <div><h1>MES <span>Micro E-mini S&amp;P 500</span></h1>
+    <div><h1 id="instrument">MES <span>Micro E-mini S&amp;P 500</span></h1>
     <div class="row"><span id="source" class="badge"></span><small id="asof"></small></div></div>
     <div class="price"><strong id="last"></strong><small id="change"></small></div>
   </div>
@@ -35,8 +35,17 @@
         </div>
         <div class="zoom"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button></div>
       </div>
+      <div class="row" id="studies">
+        <label><input type="checkbox" id="macd" checked>MACD</label>
+        <label><input type="checkbox" id="averages">EMA</label>
+        <label><input type="checkbox" id="engulfs">Engulfing</label>
+        <label><input type="checkbox" id="imbalances">Open gaps</label>
+      </div>
       <div id="ohlc"></div>
-      <svg id="chart" role="img" aria-label="MES candles with selected feature layers"></svg>
+      <svg id="chart" role="img" aria-label="Candles with selected feature layers"></svg>
+      <div id="macdReadout" class="study"></div>
+      <svg id="oscillator" role="img" aria-label="DIF and DEA with MACD histogram"></svg>
+      <div id="evidence" class="study"></div>
       <div class="explain row"><span id="explanation"></span><button id="flag">Flag feature</button></div>
       <div class="controls row" id="playback">
         <button id="back" aria-label="Previous candle">◀</button>
@@ -54,10 +63,28 @@
         <div class="row status">5m execution <b id="child"></b></div>
         <p>Based on the last four short-term swings on each chart. A direction alone gives no entry signal.</p>
       </article>
+      <article class="panel">
+        <div class="row status" id="reviewTitle"><h2 id="reviewFrame">Swing review</h2>
+          <select id="scale" aria-label="Swing review level">
+            <option value="short">Short</option>
+            <option value="medium">Medium</option>
+            <option value="long">Long</option>
+          </select>
+        </div>
+        <p id="edges"></p>
+        <p id="leg"></p>
+        <p id="crossing"></p>
+      </article>
       <article class="panel" id="monitor" hidden>
         <h2>Chart monitor</h2>
         <p id="age"></p>
         <p>Read-only · Last completed 5m candle. Feed entitlement and real-time delivery are unverified. A chart may use historical, simulated or delayed data.</p>
+      </article>
+      <article class="panel" id="practice" hidden>
+        <h2>Feature review</h2>
+        <p>Historical MNQ · Trading disabled. Choose a candle to inspect its measurements. Flag a missed or incorrect feature for review.</p>
+        <p>Blue and orange lines show DIF and DEA. A purple dot marks a weaker reading on a new price extreme across completed MACD runs.</p>
+        <p>E marks a body engulf. A wick break is checked separately. Neither establishes a valid entry.</p>
       </article>
       <article class="panel" id="simulation">
         <h2>Replay trade</h2>
@@ -79,7 +106,7 @@
 <dialog id="review">
   <h2>Flag a feature</h2><p id="selected"></p>
   <div class="row">
-  <select id="layer" aria-label="Feature"><option value="isolated">Isolated point</option><option value="short">Short swing</option><option value="medium">Medium swing</option><option value="long">Long swing</option></select>
+  <select id="layer" aria-label="Feature"><option value="isolated">Isolated point</option><option value="short">Short swing</option><option value="medium">Medium swing</option><option value="long">Long swing</option><option value="candle">Candle / levels</option><option value="indicators">MACD / EMA</option><option value="zones">Open gaps</option></select>
   <select id="issue" aria-label="Issue"><option>Missed</option><option>Incorrect</option></select>
   </div>
   <textarea id="comment" maxlength="500" rows="3" placeholder="What should appear here?" aria-label="Review note"></textarea>
