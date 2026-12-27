@@ -1,12 +1,14 @@
 """Run the private, dependency-free MES replay at http://127.0.0.1:8765/."""
 
 import argparse
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from trading.analysis.replay import Replay, example_bars
+from trading.data.ninjatrader import NinjaChart
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
 from trading.journal import Journal
 
@@ -15,7 +17,7 @@ ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/style.css": ("style.css", "text/css")}
 
 
-def server(replay: Replay, journal: Journal, port=8765):
+def server(replay: Replay | NinjaChart, journal: Journal, port=8765):
     class Handler(BaseHTTPRequestHandler):
         def respond(self, body, status=200, mime="application/json"):
             if mime == "application/json":
@@ -45,6 +47,8 @@ def server(replay: Replay, journal: Journal, port=8765):
             if url.path == "/journal":
                 return self.respond(journal.history())
             if url.path == "/snapshot":
+                if isinstance(replay, NinjaChart):
+                    return self.respond(replay.latest(datetime.now(timezone.utc)))
                 try:
                     cursor = parse_qs(url.query).get("cursor", [min(210, len(replay.bars))])[0]
                     return self.respond(replay.snapshot(int(cursor)))
@@ -53,6 +57,8 @@ def server(replay: Replay, journal: Journal, port=8765):
             self.send_error(404)
 
         def do_POST(self):
+            if isinstance(replay, NinjaChart):
+                return self.respond({"error": "Chart monitoring is read-only."}, 403)
             if not self.local() or self.path != "/journal" or self.headers.get_content_type() != "application/json":
                 return self.send_error(403)
             try:
@@ -72,15 +78,23 @@ def server(replay: Replay, journal: Journal, port=8765):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--csv", type=Path, help="Local MES 5m CSV with timezone-aware bar start times")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--csv", type=Path, help="Local MES 5m CSV with timezone-aware bar start times")
+    source.add_argument("--ninjatrader", metavar="MM-YY", help="Observe a dated MES chart, read-only")
     parser.add_argument("--db", type=Path, default=Path.home() / ".trader-v1" / "journal.sqlite3")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    bars = (load_ohlc_market_window(args.csv, instrument="MES", timeframe="5m").candles
-            if args.csv else example_bars())
-    replay = Replay(bars, synthetic=args.csv is None)
+    if args.ninjatrader:
+        try:
+            replay = NinjaChart(Path.home() / ".trader-v1", args.ninjatrader)
+        except ValueError as error:
+            parser.error(str(error))
+    else:
+        bars = (load_ohlc_market_window(args.csv, instrument="MES", timeframe="5m").candles
+                if args.csv else example_bars())
+        replay = Replay(bars, synthetic=args.csv is None)
     with server(replay, Journal(args.db), args.port) as http:
-        print(f"{replay.source} replay at http://127.0.0.1:{http.server_port}/", flush=True)
+        print(f"{replay.source} at http://127.0.0.1:{http.server_port}/", flush=True)
         http.serve_forever()
 
 

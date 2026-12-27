@@ -7,6 +7,7 @@ const names = {uptrend:"Uptrend", downtrend:"Downtrend", non_trend:"Non-trend", 
 const colors = {isolated:"#68788d", short:"#3263d8", medium:"#8b50c6", long:"#b97a11"};
 const layers = [...document.querySelectorAll("#layers input")];
 let data, journal, position, frame = "five", zoom = 90, pinned, timer, busy = false;
+let monitorTimer;
 let hit = () => null;
 
 async function request(url, payload) {
@@ -157,7 +158,11 @@ function render() {
   $("last").textContent=price(last.close);
   $("change").textContent=signed(last.close-last.open)+" pts · 5m";
   $("asof").textContent=stamp(data.as_of);
-  $("source").textContent=data.source+" replay";
+  $("source").textContent=data.following ? data.source + (data.stale ? " · Stale" : " · Read-only") : data.source+" replay";
+  if(data.following) {
+    $("age").textContent="Last close "+Math.floor(data.age/60)+"m "+data.age%60+"s ago."+
+      (data.stale?" The market may be closed or the feed may be delayed or disconnected.":"");
+  }
   for(const [key,f] of [["parent",thirty],["child",five]]) {
     $(key).textContent=names[f.state];
     $(key).className=f.state;
@@ -182,7 +187,39 @@ function render() {
 
 async function load(cursor) {
   if(!journal) journal=await request("/journal");
-  data=await request("/snapshot"+(cursor?"?cursor="+cursor:""));
+  let update;
+  try {
+    update=await request("/snapshot"+(cursor?"?cursor="+cursor:""));
+  } catch(err) {
+    if(monitorTimer) {
+      $("workspace").hidden=true;
+      data=null;
+    }
+    throw err;
+  }
+  if(update.following || update.waiting) {
+    if(!monitorTimer) {
+      pause();
+      document.title="Trader · MES monitor";
+      $("market").textContent="Chart monitor";
+      $("monitor").hidden=false;
+      $("playback").hidden=$("simulation").hidden=$("flag").hidden=true;
+      monitorTimer=setInterval(()=>{if($("log").hidden) run(()=>load());},5000);
+    }
+    $("waiting").hidden=!update.waiting;
+    if(update.waiting) {
+      $("waiting").textContent=update.source+" · "+update.waiting+" Checking every 5 seconds.";
+      $("workspace").hidden=true;
+      data=null;
+      return;
+    }
+    if(data?.dataset!==update.dataset) pinned=null;
+    data=update;
+    $("workspace").hidden=false;
+    render();
+    return;
+  }
+  data=update;
   position=journal.trades.find(t=>t.dataset===data.dataset && t.exit===null);
   if(position && (!cursor || data.cursor<position.entry_bar)) data=await request("/snapshot?cursor="+position.entry_bar);
   pinned=null;
@@ -219,11 +256,16 @@ function record(container,title,lines) {
 
 function showLog(show) {
   pause();
-  $("workspace").hidden=show;
+  $("workspace").hidden=show || !data;
+  $("waiting").hidden=show || !!data;
   $("log").hidden=!show;
   $("market").classList.toggle("active",!show);
   $("history").classList.toggle("active",show);
-  if(!show) {draw();return;}
+  if(!show) {
+    if(monitorTimer) run(()=>load());
+    else draw();
+    return;
+  }
   $("trades").textContent=journal.trades.length?"":"No trades recorded.";
   $("reviews").textContent=journal.reviews.length?"":"No reviews recorded.";
   for(const t of journal.trades) {

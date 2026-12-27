@@ -13,6 +13,16 @@ To replay your own local five-minute MES history, run `python -m trading.web --c
 3. Enter a reason to simulate one MES long or short at the current five-minute close. Advance at least one bar and record the exit reason. **Journal** keeps every open and closed trade, including losses and flat exits. Gross points exclude costs, latency and slippage. Replay outcomes cannot prove profitability.
 4. Restart with the same data to reopen a position at its entry. A changed file creates a separate replay. The SQLite journal defaults to `~/.trader-v1/journal.sqlite3` outside the repository. Use `--db` to choose a different private location. Keep recordings, exports, journals and credentials out of Git.
 
+## Optional read-only MES monitor
+
+Use only a NinjaTrader 8 chart whose data agreement permits personal local analysis. The [simulator trial](https://ninjatrader.com/trading-platform/trading-simulator/) is time-limited. The monitor cannot grant data access, start a trial, verify the subscription or place trades.
+
+1. Copy [MesChart.cs](integrations/ninjatrader/MesChart.cs) into the NinjaTrader 8 user folder under `bin/Custom/Indicators`. In NinjaScript Editor compile with F5. Add **MesChart** to a single dated MES chart set to **5 Minute**, **Last**, **On bar close**. Use standard candles and a few sessions of history.
+2. Run `python -m trading.web --ninjatrader 03-27 --port 8766` from the repository root. Match the expiry to the chart. Open [Chart monitor](http://127.0.0.1:8766/). Keep replay separate on port 8765.
+3. Compare two successive closes against the chart during an active session. [NinjaTrader timestamps the end of a bar](https://static.ninjatrader.com/support/helpGuides/nt8/how_bars_are_built.htm). The indicator converts the configured chart time to UTC and subtracts five minutes for the bar start. The website clock above the chart shows the close.
+
+The indicator writes the chart's initial history and replaces a private file at `~/.trader-v1/MES-MM-YY.csv` after each close. Reserve that filename for this indicator. The website checks every five seconds. A last close at least five minutes old is marked stale, including during breaks. An up-to-date timestamp alone cannot prove that data is real-time. With missing or invalid input the monitor waits and never substitutes synthetic prices. Remove the indicator to stop new writes. The last file remains on disk.
+
 ## What to check
 
 Run `python -m pytest -q tests` with pytest installed. Compare the detector's outputs against independently marked examples. Check missing features, extra features, the structural level and when the evidence first became available. Some course functions currently evaluate annotations supplied by the caller. Those functions still need independent detectors.

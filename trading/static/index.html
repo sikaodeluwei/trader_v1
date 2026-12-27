@@ -16,6 +16,7 @@
 </div></header>
 <main class="wrap">
 <div id="error" role="alert" hidden></div>
+<article class="panel" id="waiting" hidden></article>
 <section id="workspace" hidden>
   <div class="heading row">
     <div><h1>MES <span>Micro E-mini S&amp;P 500</span></h1>
@@ -37,7 +38,7 @@
       <div id="ohlc"></div>
       <svg id="chart" role="img" aria-label="MES candles with selected feature layers"></svg>
       <div class="explain row"><span id="explanation"></span><button id="flag">Flag feature</button></div>
-      <div class="controls row">
+      <div class="controls row" id="playback">
         <button id="back" aria-label="Previous candle">◀</button>
         <button id="play" class="primary">▶ Play</button>
         <button id="next" aria-label="Next candle">▶</button>
@@ -53,7 +54,12 @@
         <div class="row status">5m execution <b id="child"></b></div>
         <p>Based on the last four short-term swings on each chart. A direction alone gives no entry signal.</p>
       </article>
-      <article class="panel">
+      <article class="panel" id="monitor" hidden>
+        <h2>Chart monitor</h2>
+        <p id="age"></p>
+        <p>Read-only · Last completed 5m candle. Feed entitlement and real-time delivery are unverified. A chart may use historical, simulated or delayed data.</p>
+      </article>
+      <article class="panel" id="simulation">
         <h2>Replay trade</h2>
         <p id="position"></p>
         <textarea id="reason" maxlength="500" rows="2" placeholder="Why take this trade?" aria-label="Trade reason"></textarea>
