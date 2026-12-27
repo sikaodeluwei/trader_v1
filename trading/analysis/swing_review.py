@@ -52,14 +52,64 @@ def _edges(points):
     return dict(shape=shape, upper=upper, lower=lower, start=points[0].index)
 
 
+def _correction(window, creator, tip, turns, event):
+    """Measure only the part before the first boundary event."""
+    end = event if event is not None else window.start_index + len(window.candles)
+    rising = tip.kind.value == "high"
+    size = (tip.price - creator.price) * (1 if rising else -1)
+    if size <= 0 or end <= tip.index + 1:
+        return None
+    bars = window.candles[tip.index+1-window.start_index:end-window.start_index]
+    distance = (tip.price - min(b.low for b in bars) if rising
+                else max(b.high for b in bars) - tip.price)
+    if distance <= 0:
+        return None
+    legs = [p.index for p in turns if p.index < end and p.kind == creator.kind]
+    return dict(origin=tip.index, bars=len(bars), distance=distance, depth=distance/size,
+                turns=legs, active=event is None,
+                form="multiple" if len(legs) > 1 else "single" if legs else "developing")
+
+
+def _reversal(window, group, turns, event):
+    """Chapter 9.1. A shift, failed retest and new opposing pivot on one level."""
+    prior, creator, tip = group[-3:]
+    rise = tip.kind.value == "high"
+    sign = 1 if rise else -1
+    # Stop at the first renewed extension. Later pivots belong to a new thesis.
+    end = window.start_index + len(window.candles)
+    cutoff = end
+    returned = None
+    for i in range(tip.index + 1, cutoff):
+        bar = window.candles[i-window.start_index]
+        extended = bar.high > tip.price if rise else bar.low < tip.price
+        if extended:
+            cutoff = i
+            break
+        if returned is None and (bar.low < prior.price if rise else bar.high > prior.price):
+            returned = i
+    failed = next((p.index for p in turns if p.index < cutoff and p.kind == tip.kind
+                   and sign*(p.price-tip.price) < 0), None)
+    opposite = next((p.index for p in turns if p.index < cutoff and p.kind == creator.kind
+                     and sign*(p.price-creator.price) < 0), None)
+    complete = failed is not None and opposite is not None
+    return dict(direction="bearish" if rise else "bullish", extreme=tip.index,
+                shift=event, failed_retest=failed, new_extreme=opposite,
+                return_through_prior=returned, prior=prior.index,
+                status="expired" if cutoff < end else "pattern" if complete else "incomplete")
+
+
 def swing_review(analysis, level: StructuralLevel, points):
-    """Try the last four pivots and one earlier group if a counter-turn exists."""
+    """Keep one current move and the latest nearby shift on the selected level."""
     latest = _state(points[-4:])
     if latest is None:
         return dict(state="unavailable")
     result = dict(state=latest.value, edges=_edges(points[-4:]))
-    for end in (len(points), len(points) - 1):
-        if end < 4:
+    # Extend the envelope backwards once as we test older parent legs.
+    window = analysis.window
+    cursor = len(window.candles)
+    floor, ceiling = float("inf"), float("-inf")
+    for end in range(len(points), 3, -1):
+        if "enclosing" in result and len(points) - end > 3:
             break
         group = points[end-4:end]
         state = _state(group)
@@ -68,6 +118,21 @@ def swing_review(analysis, level: StructuralLevel, points):
         creator, extreme = group[-2:]
         kind = "high" if state is MarketState.UPTREND else "low"
         if extreme.kind.value != kind or creator.kind == extreme.kind:
+            continue
+        if "leg" in result and len(points) - end >= 3 and "enclosing" not in result:
+            # A countertrend can form inside the original boundaries. Preserve
+            # both readings, including intrabar invalidation between vertices.
+            while cursor > extreme.index + 1 - window.start_index:
+                cursor -= 1
+                bar = window.candles[cursor]
+                floor, ceiling = min(floor, bar.low), max(ceiling, bar.high)
+            low, high = sorted((creator.price, extreme.price))
+            if floor >= low and ceiling <= high:
+                inside = _correction(analysis.window, creator, extreme, points[end:], None)
+                if inside and inside["form"] == "multiple":
+                    result["enclosing"] = dict(direction=state.value, creator=creator.index,
+                                               correction=inside)
+        if "leg" in result and ("reversal" in result or len(points) - end > 3):
             continue
         # The immediately preceding opposite pivot is a hypothesis about the
         # creator. It is not used to promote a medium or long point.
@@ -81,8 +146,10 @@ def swing_review(analysis, level: StructuralLevel, points):
         checks = evaluate_selected_segment(analysis.window, analysis.hierarchy, request)
         sms = checks.sms
         if sms.value is None:
-            result["unresolved"] = sms.reason.value
-            break
+            if "leg" not in result:
+                result["unresolved"] = sms.reason.value
+                break
+            continue
         leg = dict(direction=state.value, origin=creator.index, extreme=extreme.index,
                    creator_price=creator.price, price=extreme.price, status=sms.value.status.value,
                    event=sms.value.event_index)
@@ -90,6 +157,9 @@ def swing_review(analysis, level: StructuralLevel, points):
             # Only call a continuation BMS when the counter-turn came first.
             if checks.bms.value and checks.bms.value.breakout_index == sms.value.event_index:
                 leg["status"] = "bms_confirmed"
-        result["leg"] = leg
-        break
+        if "leg" not in result:
+            result["leg"] = leg
+            result["correction"] = _correction(window, creator, extreme, points[end:], leg["event"])
+        if leg["status"] == "sms_confirmed":
+            result["reversal"] = _reversal(analysis.window, group, points[end:], leg["event"])
     return result

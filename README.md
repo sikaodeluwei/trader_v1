@@ -25,6 +25,13 @@ To review a private [NinjaTrader minute export](https://static.ninjatrader.com/s
 
 See the [supporting lesson review](docs/course-review/strategy-aids.md) for timestamps, implementation assumptions and open questions.
 
+## Review candidates
+
+- **Ranges & channels** draws amber range edges and blue channel edges through alternating isolated turns. The current chart can support both readings. The text below the chart shows the projected limits and the evidence at the replay close.
+- Choose a swing level to see pullback distance, duration and confirmed counter-turns. An enclosing correction can coexist with a smaller trend. A reversal reading lists the shift, failed retest and new opposing pivot at one level.
+- **Signal tests** shows dots for possible signal candles and plus signs for aligned closes beyond a tested extreme. Inspect a bar to see the same-bar or next-bar result, including failed, delayed and wick-only tests. These marks do not authorise a trade.
+- Open **Needs judgment** at the replay close. Choose **Assess**, record Supported, Rejected or Unclear and give a reason. The journal saves the engine evidence and timeframe context with that assessment. Rewind to assess an earlier close. Human assessments leave the detector unchanged. The open questions are also available in each snapshot's `review` list for future AI review. No external model runs.
+
 ## Optional read-only MES monitor
 
 Use only a NinjaTrader 8 chart whose data agreement permits personal local analysis. The [simulator trial](https://ninjatrader.com/trading-platform/trading-simulator/) is time-limited. The monitor cannot grant data access, start a trial, verify the subscription or place trades.

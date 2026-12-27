@@ -48,9 +48,9 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765):
                     and (landing or self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none")))
 
         def do_GET(self):
-            if not self.local(landing=self.path == "/"):
-                return self.send_error(403)
             url = urlsplit(self.path)
+            if not self.local(landing=url.path == "/"):
+                return self.send_error(403)
             if url.path in ASSETS:
                 name, mime = ASSETS[url.path]
                 return self.respond((Path(__file__).parent / "static" / name).read_bytes(), mime=mime)

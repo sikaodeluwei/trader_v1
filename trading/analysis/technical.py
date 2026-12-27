@@ -118,6 +118,47 @@ def _overlap(a, b, current):
             - intersection(a, b, current)) / size
 
 
+def _entry(signal, row, current, prior, *, same_bar=False):
+    """Episode 173. Record the test on the bar that supplied the evidence."""
+    bullish = signal["direction"] == "bullish"
+    trigger = prior.high if bullish else prior.low
+    crossed = current.high > trigger if bullish else current.low < trigger
+    close = current.close > trigger if bullish else current.close < trigger
+    aligned = row["side"] == signal["direction"]
+    if row["side"] == "doji" or (not crossed and row["inside"]):
+        status = "delayed"
+    elif not crossed:
+        status = "no_break"
+    elif not aligned:
+        status = "wrong_body"
+    else:
+        status = "close_beyond" if close else "wick_only"
+    return dict(signal=signal["index"], direction=signal["direction"], trigger=trigger,
+                same_bar=same_bar, status=status, crossed=crossed, closed_beyond=close)
+
+
+def _signals(readings, row, prior, current):
+    # Keep rejection geometry separate from a discretionary pin-bar label.
+    # An outside bar can reject both edges. Preserve conflicting readings.
+    signals = []
+    for direction, rejected in (
+        ("bullish", row["low_break"] and current.close > prior.low),
+        ("bearish", row["high_break"] and current.close < prior.high),
+    ):
+        engulf = row.get("engulf") == direction
+        if rejected or engulf:
+            signals.append(dict(index=row["index"], direction=direction,
+                                rejection=rejected, engulf=engulf))
+    if signals:
+        row["signals"] = signals
+    entries = [_entry(s, row, current, prior) for s in readings[-1].get("signals", ())]
+    for s in signals:
+        if s["engulf"] and row["same_bar_break"]:
+            entries.append(_entry(s, row, current, prior, same_bar=True))
+    if entries:
+        row["entries"] = entries
+
+
 def candle_evidence(analysis: OfflineMarketAnalysis):
     """Measure Episode 173 prerequisites without inventing signal validity."""
     bars = analysis.candles
@@ -179,6 +220,7 @@ def candle_evidence(analysis: OfflineMarketAnalysis):
             if up or down:
                 row["engulf"] = "bullish" if up else "bearish"
                 row["same_bar_break"] = row["high_break" if up else "low_break"]
+            _signals(readings, row, prior, current)
             if "engulf" in readings[-1]:
                 bullish = readings[-1]["engulf"] == "bullish"
                 row["after_engulf"] = dict(

@@ -9,6 +9,7 @@ const layers = [...document.querySelectorAll("#layers input")];
 let data, journal, position, frame = "five", zoom = 90, pinned, timer, busy = false;
 let monitorTimer;
 let study;
+let assessment;
 let hit = () => null;
 
 async function request(url, payload) {
@@ -107,6 +108,19 @@ function evidence(f,i) {
     if(trace) add(trace.text,"trace");
   }
   if(facts.length) add(facts.join(" · "));
+  if($("signals").checked) {
+    for(const s of c.signals??[]) {
+      const shapes=[s.engulf?"body engulf":"",s.rejection?"rejected prior extreme":""].filter(Boolean);
+      add("Signal candidate · "+s.direction+" "+shapes.join(" + "),"trace");
+    }
+    const outcome={close_beyond:"aligned close beyond · review strength and location",
+      wick_only:"wick only · effectiveness unclear",wrong_body:"failed direction test",
+      delayed:"inside bar or doji · delayed, no immediate confirmation",no_break:"failed to cross"};
+    for(const e of c.entries??[]) {
+      add((e.same_bar?"Same-bar engulf":"Next bar after "+f.bars[e.signal].time.slice(11,16))+
+        " · "+e.direction+" test of "+price(e.trigger)+" · "+outcome[e.status],"trace");
+    }
+  }
   const level=e=>e.role+" "+price(e.price)+" ("+f.bars[e.source].time.slice(11,16)+")";
   if(c.breaks.length) {
     const both=new Set(c.breaks.map(e=>e.role)).size>1;
@@ -272,10 +286,28 @@ function chart(svg, f, mini=false) {
         '" opacity=".14"><title>'+z.kind+' '+price(z.lower)+'–'+price(z.upper)+'</title></rect>';
     }
     if($("macd").checked) oscillator(f,start,x,dx,right);
+    if($("boundaries").checked) for(const fit of f.formations) {
+      const first=Math.max(start,fit.start);
+      const color=fit.kind==="range"?"#a06100":"#126c94";
+      for(const p of [fit.upper,fit.lower]) {
+        const at=i=>y(p+fit.slope*(i-fit.start));
+        line(x(first),at(first),x(end-1),at(end-1),color,"6 3");
+      }
+      for(const p of fit.contacts) if(p.index>=start)
+        html+='<circle cx="'+x(p.index)+'" cy="'+y(p.price)+'" r="4" stroke="'+color+'" stroke-width="2" fill="white"/>';
+    }
   }
   bars.forEach((b,j)=>{
     const center=x(start+j), c=b.close>=b.open?"#079982":"#dd5265", width=Math.max(1,dx*.66);
     line(center,y(b.high),center,y(b.low),c);
+    if(!mini && $("signals").checked) {
+      const row=f.candle[start+j];
+      const qualifies=row.entries?.some(e=>e.status==="close_beyond");
+      if(row.signals) html+='<circle cx="'+center+'" cy="'+(top-12)+
+        '" r="'+Math.min(2.3,dx*.35)+'" fill="#627ba8"><title>Signal candidate</title></circle>';
+      if(qualifies) html+='<path d="M'+center+','+(top-8)+'v6m-3,-3h6" stroke="#1554c4" stroke-width="1.6">'+
+        '<title>Aligned close beyond trigger</title></path>';
+    }
     if(!mini && $("engulfs").checked && f.candle[start+j].engulf)
       label(center,b.close>b.open?y(b.low)+16:y(b.high)-10,"E",c);
     html+='<rect x="'+(center-width/2)+'" y="'+y(Math.max(b.open,b.close))+'" width="'+width+
@@ -371,9 +403,59 @@ function defenceReading(f) {
     stamp(f.bars[s.level.index].time)+". Last bar "+action[s.last_bar]+". Break validity remains open.";
 }
 
+function contextReadings(f) {
+  const scale=$("scale").value;
+  const {correction:p,reversal:r,enclosing}=f.structure[scale]??{};
+  const time=i=>f.bars[i].time.slice(11,16);
+  const panel=$("readings");
+  panel.replaceChildren();
+  const add=text=>{
+    const line=document.createElement("div");
+    line.textContent=text;
+    panel.append(line);
+  };
+  if($("boundaries").checked) for(const fit of f.formations) {
+    const label={range:"Range",rising_channel:"Rising channel",falling_channel:"Falling channel"};
+    const test={potential:"three reactions",two_sided:"two reactions per side",four_rejections:"four failed excursions after anchors"};
+    const delta=fit.slope*(fit.as_of-fit.start);
+    add(label[fit.kind]+" candidate from "+time(fit.start)+" · "+test[fit.status]+
+      " · Current limits "+price(fit.lower+delta)+" – "+price(fit.upper+delta));
+  }
+  if(p) add(scale+" pullback from "+time(p.origin)+" · "+(p.active?"active":"ended")+
+    " · "+p.form+" · "+p.turns.length+" confirmed counter-turn"+(p.turns.length===1?"":"s")+" · "+p.bars+
+    " bars · "+price(p.distance)+" pts ("+pct(p.depth)+" of prior leg)");
+  if(enclosing) add("Inside "+enclosing.direction+" · Complex pullback from "+
+    time(enclosing.correction.origin)+" · "+enclosing.correction.turns.length+
+    " counter-turns within the earlier leg");
+  if(r) {
+    const fact=i=>i==null?"pending":time(i);
+    add(scale+" "+r.direction+" reversal · "+r.status+" · Shift "+time(r.shift)+
+      " · Failed retest "+fact(r.failed_retest)+" · New opposite pivot "+fact(r.new_extreme));
+    if(r.status!=="expired" && r.return_through_prior!=null && r.return_through_prior<=r.shift)
+      add("2B candidate · Returned through the "+time(r.prior)+" extreme at "+
+        time(r.return_through_prior)+" · Review speed and creator selection.");
+  }
+  if($("signals").checked) add("Dot = possible signal · + = aligned close beyond the tested extreme. Inspect a bar for failed and delayed tests.");
+  panel.hidden=!panel.childElementCount;
+  const cases=f.review.filter(q=>!q.level || q.level===scale);
+  $("judgments").hidden=!!monitorTimer || !cases.length;
+  $("judgmentTitle").textContent="Needs judgment · "+cases.length+" at current close";
+  $("questions").replaceChildren();
+  for(const q of cases) {
+    const box=document.createElement("div"), button=document.createElement("button");
+    box.className="row";
+    box.textContent=(q.level?q.level+" ":"")+q.topic+" · "+q.question;
+    button.textContent="Assess";
+    button.onclick=()=>openReview(q);
+    box.append(button);
+    $("questions").append(box);
+  }
+}
+
 function draw() {
   if(!data || $("workspace").hidden) return;
   swingReview(data[frame]);
+  contextReadings(data[frame]);
   if(!monitorTimer) defenceReading(data[frame]);
   $("macdReadout").hidden=!$("macd").checked;
   $("oscillator").toggleAttribute("hidden",!$("macd").checked);
@@ -474,6 +556,8 @@ function save(action) {
   run(async()=>{
     const payload={dataset:data.dataset,cursor:data.cursor,action,reason:input.value,id:position?.id,study,
       frame,layer:$("layer").value,index:pinned,issue:$("issue").value};
+    if(review && assessment) Object.assign(payload,{layer:"review",topic:assessment.topic,
+      level:assessment.level,direction:assessment.direction,issue:$("verdict").value});
     $("review").close();
     journal=await request("/journal",payload);
     input.value="";
@@ -517,8 +601,10 @@ function showLog(show) {
     record($("trades"),"#"+t.id+" · "+t.quantity+" "+t.symbol+" "+t.side+" · "+t.source+" · "+result,lines);
   }
   for(const r of journal.reviews) {
-    record($("reviews"),r.issue+" "+r.layer+" · "+(r.frame==="five"?"5m":"30m")+" · "+r.source,
-      ["Bar "+stamp(r.bar_time)+" · Seen at "+stamp(r.observed_at),r.reason]);
+    const item=r.layer==="review"?JSON.parse(r.detected)[0]:null;
+    const title=item?[item.level,item.topic].filter(Boolean).join(" "):r.layer;
+    record($("reviews"),r.issue+" "+title+" · "+(r.frame==="five"?"5m":"30m")+" · "+r.source,
+      ["Bar "+stamp(r.bar_time)+" · Seen at "+stamp(r.observed_at),item?.question,r.reason].filter(Boolean));
   }
 }
 
@@ -532,13 +618,28 @@ $("history").onclick=()=>run(async()=>{journal=await request("/journal");showLog
 $("buy").onclick=()=>save("long");
 $("sell").onclick=()=>save("short");
 $("close").onclick=()=>save("close");
-$("flag").onclick=()=>{
+function openReview(question) {
+  if(busy) return;
   pause();
+  assessment=question;
+  $("dialogTitle").textContent=question?"Record assessment":"Flag a feature";
+  $("layer").hidden=$("issue").hidden=!!question;
+  $("verdict").hidden=!question;
+  $("verdict").value="Unclear";
+  $("comment").value="";
+  $("comment").placeholder=question?"What evidence supports your assessment?":"What should appear here?";
+  if(question) {
+    pinned=question.index;
+    if(question.topic==="signal") $("signals").checked=true;
+    if(question.topic==="boundaries") $("boundaries").checked=true;
+  }
   pinned??=data[frame].bars.length-1;
   draw();
-  $("selected").textContent=(frame==="five"?"5m":"30m")+" · "+stamp(data[frame].bars[pinned].time);
+  $("selected").textContent=(frame==="five"?"5m":"30m")+" · "+stamp(data[frame].bars[pinned].time)+
+    (question?" · "+question.question:"");
   $("review").showModal();
-};
+}
+$("flag").onclick=()=>openReview(null);
 $("save").onclick=()=>save("review");
 $("cancel").onclick=()=>$("review").close();
 $("chart").onmousemove=e=>{if(pinned==null) inspect(hit(e)??data[frame].bars.length-1);};

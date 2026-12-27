@@ -40,12 +40,20 @@
         <label><input type="checkbox" id="averages">EMA</label>
         <label><input type="checkbox" id="engulfs">Engulfing</label>
         <label><input type="checkbox" id="imbalances">Open gaps</label>
+        <label><input type="checkbox" id="boundaries" checked>Ranges &amp; channels</label>
+        <label><input type="checkbox" id="signals">Signal tests</label>
       </div>
       <div id="ohlc"></div>
       <svg id="chart" role="img" aria-label="Candles with selected feature layers"></svg>
       <div id="macdReadout" class="study"></div>
       <svg id="oscillator" role="img" aria-label="DIF and DEA with MACD histogram"></svg>
       <div id="evidence" class="study"></div>
+      <div id="readings" class="study" hidden></div>
+      <details id="judgments" class="study" hidden>
+        <summary id="judgmentTitle"></summary>
+        <p>Questions at the current close. Assessments stay separate from rule results. No model is connected.</p>
+        <div id="questions"></div>
+      </details>
       <div class="explain row"><span id="explanation"></span><button id="flag">Flag feature</button></div>
       <details id="defencePanel" class="study">
         <summary>Final defence · Episode 252</summary>
@@ -115,10 +123,11 @@
 <div id="notice" role="status"></div>
 </main>
 <dialog id="review">
-  <h2>Flag a feature</h2><p id="selected"></p>
+  <h2 id="dialogTitle">Flag a feature</h2><p id="selected"></p>
   <div class="row">
   <select id="layer" aria-label="Feature"><option value="isolated">Isolated point</option><option value="short">Short swing</option><option value="medium">Medium swing</option><option value="long">Long swing</option><option value="candle">Candle / levels</option><option value="indicators">MACD / EMA</option><option value="zones">Open gaps</option></select>
   <select id="issue" aria-label="Issue"><option>Missed</option><option>Incorrect</option></select>
+    <select id="verdict" aria-label="Assessment" hidden><option>Unclear</option><option>Supported</option><option>Rejected</option></select>
   </div>
   <textarea id="comment" maxlength="500" rows="3" placeholder="What should appear here?" aria-label="Review note"></textarea>
   <div class="actions row"><button id="cancel">Cancel</button><button class="primary" id="save">Save review</button></div>

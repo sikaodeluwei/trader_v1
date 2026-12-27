@@ -36,7 +36,23 @@ One reproducible omission affected Chapter 7. Watching only the latest pivot on 
 
 The comparison used a separate aggregation of the private minute export, including 1,932 five-minute and 322 half-hour bars. The two timeframes overlap. Across three intraday windows I also checked 252 successive five-minute closes and 42 newly completed half-hours for changing swing interpretations, pullbacks, structural crossings, open gaps, the selected medium defence and indicator timing. Repeated readings of the same move are dependent.
 
-**Still open.** The checks verify mechanical observations. The four latest pivots can describe sloping lines while the larger chart appears balanced. Range and channel validation still needs independent contact and rejection evidence. A structural shift alone cannot confirm a reversal. Completed MACD runs can miss the instructor's choice of swing. Signal quality, entry validity and exit policy remain separate decisions. The sample includes very few long vertices and provides no profitability estimate.
+**Limits.** Completed MACD runs can miss the instructor's choice of swing. The sample includes very few long vertices and provides no profitability estimate.
+
+## Second historical review · From observations to candidates
+
+These are engineering interpretations for review. They preserve the hierarchy choices in [Chapter 2](chapter-2.md).
+
+| Feature | Rule implemented | Judgment left open |
+|---|---|---|
+| Range | Combine consecutive same-kind isolated turns by their extreme. Look for shared horizontal wick levels on the last three or four alternating turns. Require the following close strictly inside. A separate six-turn test uses two initial anchors and four later penetrations that return inside, two per side. An outside close retires the fit until another turn is observed. | Near misses, whether reactions represent independent failed attempts and whether the range matters at this scale. |
+| Channel | For two rising highs and lows, copy the slope through the lows to the opposite side. Mirror for a decline. Require contacts on both edges, subsequent responses and no outside closes. | Which fit is meaningful if a range also fits, and whether a channel is a flag. |
+| Pullback | From a directional four-pivot group, measure elapsed bars and maximum retracement against the preceding leg before its first boundary crossing. Count retained opposing turns. Check older intact legs for an enclosing correction. | Quality, sideways complexity and which parent is relevant. A single turn can develop into several. |
+| Reversal | Check the first SMS, a lower high and a lower low after a rise, mirrored for a decline. Allow either pivot order. Check for a return through the previous extreme by the creator break as a 2B candidate. | A genuine break, the speed of a failed extension, the creator selection and whether the larger trend reversed. |
+| Signal and entry | Record opposing body engulfs and strict wick excursions that close back through the prior extreme. Test the immediate next bar and the engulfing bar itself when it crosses. Distinguish direction, close beyond, wick only, no break and delay. | Rejection geometry is intentionally broad. Strength, location, variants, same-area attempt count and any delayed exception still require judgment. |
+
+The local journal keeps assessments separate from price evidence. Two-sided rejections produce separate questions. No historical assessment changes a rule or instructs execution.
+
+**Checks.** Six additional MNQ sessions supplied 504 five-minute replay steps and 84 new half-hour closes. I checked contact geometry, broken boundaries, correction containment and reversal evidence at each step. A separate calculation on the same six session prefixes, including earlier bars for context, matched 1,007 directional signal observations and 1,209 entry tests, including 207 same-bar tests. These counts include overlapping observations, rejected cases and multiple readings of the same move. They measure implementation consistency. Independent course labels for discretionary judgments remain unavailable.
 
 ## How the lessons fit together
 

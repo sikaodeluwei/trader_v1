@@ -59,7 +59,12 @@ input[type=checkbox] {width:15px;height:15px}
 #evidence .trace {color:#254869;font-weight:600}
 #evidence .comparison {color:#67389b;font-weight:600}
 #waiting {margin-top:24px}
-#defencePanel summary {cursor:pointer;color:var(--blue);font-weight:600;font-size:13px}
+.study summary {cursor:pointer;color:var(--blue);font-weight:600;font-size:13px}
+#readings {background:#f6f9ff;color:#28466f}
+#readings div+div {margin-top:4px}
+#questions .row {justify-content:space-between;margin-top:8px}
+#questions button {font-size:12px;padding:5px 10px}
+#studies {row-gap:6px}
 #defencePanel .row {margin:10px 0;flex-wrap:wrap}
 #defencePanel button {padding:6px 12px}
 #defenceReading {color:var(--ink)}

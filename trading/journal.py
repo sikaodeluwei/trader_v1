@@ -9,6 +9,7 @@ from pathlib import Path
 def _context(snapshot):
     return json.dumps({
         name: dict(state=snapshot[name]["state"], structure=snapshot[name]["structure"],
+                   review=snapshot[name]["review"],
                    defence_study=snapshot[name].get("study"), swings=[
             p for p in snapshot[name]["short"][-4:]
             if p["index"] >= max(snapshot[name]["gaps"], default=0)
@@ -87,12 +88,22 @@ class Journal:
             elif action == "review":
                 frame, layer = request.get("frame"), request.get("layer")
                 index, issue = request.get("index"), request.get("issue")
+                judgment = layer == "review"
+                issues = ("Supported", "Rejected", "Unclear") if judgment else ("Missed", "Incorrect")
                 if (frame not in ("five", "thirty") or layer not in
-                        ("isolated", "short", "medium", "long", "candle", "indicators", "zones")
-                        or issue not in ("Missed", "Incorrect") or type(index) is not int
+                        ("isolated", "short", "medium", "long", "candle", "indicators", "zones", "review")
+                        or issue not in issues or type(index) is not int
                         or not 0 <= index < len(snapshot[frame]["bars"])):
                     raise ValueError("Select a visible candle and feature.")
                 matches = [p for p in snapshot[frame][layer] if p["index"] == index]
+                if judgment:
+                    matches = [p for p in matches if p["topic"] == request.get("topic")
+                               and p.get("level") == request.get("level")
+                               and p.get("direction") == request.get("direction")]
+                    if len(matches) != 1:
+                        raise ValueError("Choose an open question at the current close.")
+                    matches[0] = dict(matches[0], context={name: snapshot[name]["state"]
+                                                          for name in ("five", "thirty")})
                 db.execute("""INSERT INTO reviews
                     (dataset,source,observed_at,bar_time,frame,layer,issue,reason,detected)
                     VALUES (?,?,?,?,?,?,?,?,?)""",

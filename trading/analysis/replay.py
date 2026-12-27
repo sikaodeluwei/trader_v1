@@ -10,6 +10,8 @@ from .models import ClosedCandleObservation as Bar, OfflineMarketWindow, Structu
 from .offline import analyze_market_window
 from .segments import select_canonical_vertices
 from .swing_review import swing_review
+from .formations import formations
+from .judgment import review_cases
 from .technical import candle_evidence, indicators
 
 STEP = timedelta(minutes=5)
@@ -55,7 +57,7 @@ def _frame(bars, timeframe, instrument):
     result = dict(bars=[dict(time=b.timestamp.isoformat(), open=b.open, high=b.high,
                              low=b.low, close=b.close) for b in bars],
                   state="unavailable", gaps=gaps, isolated=[], short=[], medium=[], long=[],
-                  candle=[], indicators=[], zones=[], structure={})
+                  candle=[], indicators=[], zones=[], structure={}, formations=[], review=[])
     if not bars:
         return result
     # Keep earlier features visible, but never confirm a swing across missing bars.
@@ -86,6 +88,8 @@ def _segment(result, window, *, current):
             result["structure"][level.value] = swing_review(analysis, level, points)
     if current:
         result["state"] = result["structure"]["short"]["state"]
+        result["formations"] = formations(result["bars"], (r.point for r in hierarchy.isolated.recognitions))
+        result["review"] = review_cases(result)
 
 
 class Replay:
@@ -121,6 +125,8 @@ class Replay:
         if parents and as_of - parents[-1].timestamp >= 12 * STEP:
             thirty["state"] = "unavailable"
             thirty["structure"] = {}
+            thirty["formations"] = []
+            thirty["review"] = []
         return dict(cursor=cursor, total=len(self.bars), dataset=self.dataset,
                     source=self.source, as_of=as_of.isoformat(),
                     instrument=self.instrument, five=_frame(prefix, "5m", self.instrument), thirty=thirty)
