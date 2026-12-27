@@ -22,7 +22,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
         ),
     ],
 )
-def test_identity_sensitive_text_paths_resolve_to_lf_checkout(
+def test_identity_sensitive_paths_preserve_committed_bytes(
     repository_path: str,
 ) -> None:
     completed = subprocess.run(
@@ -31,7 +31,7 @@ def test_identity_sensitive_text_paths_resolve_to_lf_checkout(
             "-C",
             str(PROJECT_ROOT),
             "check-attr",
-            "eol",
+            "text",
             "--",
             repository_path,
         ],
@@ -41,4 +41,10 @@ def test_identity_sensitive_text_paths_resolve_to_lf_checkout(
         encoding="utf-8",
     )
 
-    assert completed.stdout.strip() == f"{repository_path}: eol: lf"
+    # The independent publication preserves mixed historical line endings.
+    # LF conversion would change the recorded bytes for the scanner design.
+    assert completed.stdout.strip() == f"{repository_path}: text: unset"
+    committed = subprocess.check_output(
+        ["git", "-C", str(PROJECT_ROOT), "show", f"HEAD:{repository_path}"]
+    )
+    assert (PROJECT_ROOT / repository_path).read_bytes() == committed

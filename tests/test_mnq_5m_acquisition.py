@@ -670,29 +670,14 @@ def _freeze_bundle_in_real_git_history(
 ) -> tuple[Path, str, str]:
     project_root = Path(__file__).resolve().parents[1]
     repository = tmp_path / "checkpoint-repository"
-    subprocess.run(
-        [
-            "git",
-            "clone",
-            "--quiet",
-            "--no-hardlinks",
-            str(project_root),
-            str(repository),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    _git(
-        repository,
-        "remote",
-        "set-url",
-        "origin",
-        "https://github.com/sikaodeluwei/trader_v1.git",
-    )
+    # The public snapshot is an independent root. Build the temporary
+    # fixture on the real pin, as the inventory verification tests do.
+    repository.mkdir()
+    _git(repository, "init")
+    _git(repository, "remote", "add", "origin", "https://github.com/sikaodeluwei/trader_v1.git")
     _git(repository, "config", "core.autocrlf", "false")
+    _git(repository, "fetch", str(project_root), PINNED_PRODUCTION_COMMIT)
+    _git(repository, "checkout", "--detach", PINNED_PRODUCTION_COMMIT)
 
     manifest_path = _evidence_role_path(evidence_path, "toolset_manifest")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
