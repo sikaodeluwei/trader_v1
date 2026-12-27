@@ -54,6 +54,20 @@ def downtrend_context(
     )
 
 
+def test_downtrend_creator_break_can_precede_a_lower_low_in_one_bar():
+    candle = Candle(100, 112, 88, 100)
+    obs = SMSObservation(4, candle, (100, 90, 106, 88, 112, 100))
+    result = evaluate_sms(downtrend_context(), [obs])
+    assert result.status is SMSStructureStatus.SMS_CONFIRMED
+    assert result.broken_point == high(2, 105)
+
+
+def test_conflicting_intrabar_prices_cannot_resolve_an_ambiguous_bar():
+    obs = SMSObservation(4, Candle(100, 112, 88, 100), (100, 111, 88, 100))
+    with pytest.raises(ValueError, match="OHLC"):
+        evaluate_sms(downtrend_context(), [obs])
+
+
 def test_sms_status_values_are_stable() -> None:
     assert {status.value for status in SMSStructureStatus} == {
         "pending",

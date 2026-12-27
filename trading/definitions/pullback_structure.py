@@ -10,6 +10,7 @@ from .market_structure import (
     MarketState,
     StructurePoint,
     StructurePointKind,
+    first_crossed_boundary,
 )
 
 
@@ -73,6 +74,7 @@ class BMSObservation:
 
     index: int
     candle: Candle
+    intrabar_prices: tuple[float, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -160,9 +162,11 @@ def evaluate_bms(
             bms_crossed = observation.candle.low < context.previous_extreme.price
 
         if origin_crossed and bms_crossed:
-            raise ValueError(
-                "OHLC cannot determine the intrabar boundary order"
+            first = first_crossed_boundary(
+                observation.candle, observation.intrabar_prices,
+                context.trend_origin, context.previous_extreme,
             )
+            origin_crossed = first == context.trend_origin
         if origin_crossed:
             return BMSResult(PullbackStructureStatus.NOT_A_PULLBACK)
         if bms_crossed:

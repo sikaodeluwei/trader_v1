@@ -124,7 +124,10 @@ def _evaluate_bms(
         )
         window_end = window.start_index + len(window.candles) - 1
         observations = tuple(
-            BMSObservation(index, _candle_at(window, index))
+            BMSObservation(
+                index, _candle_at(window, index),
+                window.candles[index - window.start_index].intrabar_prices,
+            )
             for index in range(pullback_extreme.point.index + 1, window_end + 1)
         )
         result = evaluate_bms(context, observations)
@@ -180,7 +183,10 @@ def _evaluate_sms(
         )
         window_end = window.start_index + len(window.candles) - 1
         observations = tuple(
-            SMSObservation(index, _candle_at(window, index))
+            SMSObservation(
+                index, _candle_at(window, index),
+                window.candles[index - window.start_index].intrabar_prices,
+            )
             for index in range(trend_extreme.point.index + 1, window_end + 1)
         )
         result = evaluate_sms(context, observations)

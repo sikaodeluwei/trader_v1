@@ -10,6 +10,7 @@ from .market_structure import (
     MarketState,
     StructurePoint,
     StructurePointKind,
+    first_crossed_boundary,
 )
 
 
@@ -73,6 +74,7 @@ class SMSObservation:
 
     index: int
     candle: Candle
+    intrabar_prices: tuple[float, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -140,9 +142,11 @@ def evaluate_sms(
             )
 
         if sms_crossed and continuation_crossed:
-            raise ValueError(
-                "OHLC cannot determine the intrabar boundary order"
+            first = first_crossed_boundary(
+                observation.candle, observation.intrabar_prices,
+                context.creator_point, context.trend_extreme,
             )
+            sms_crossed = first == context.creator_point
         if sms_crossed:
             return SMSResult(
                 SMSStructureStatus.SMS_CONFIRMED,

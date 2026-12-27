@@ -46,6 +46,13 @@ def downtrend_context(
     return PullbackContext(segment, MarketState.DOWNTREND, origin, previous, pullback)
 
 
+def test_downtrend_break_can_precede_a_later_origin_crossing_in_one_bar():
+    candle = Candle(100, 112, 88, 100)
+    obs = BMSObservation(5, candle, (100, 110, 89, 112, 88, 100))
+    result = evaluate_bms(downtrend_context(), [obs])
+    assert result == BMSResult(PullbackStructureStatus.BMS_CONFIRMED, low(3, 90), 5)
+
+
 def test_pullback_status_values_are_stable() -> None:
     assert {status.value for status in PullbackStructureStatus} == {
         "pullback_only",

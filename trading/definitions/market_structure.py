@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
+from math import isfinite
 
 from .candles import Candle
 
@@ -33,6 +34,28 @@ class StructurePoint:
     index: int
     kind: StructurePointKind
     price: float
+
+
+def first_crossed_boundary(
+    candle: Candle,
+    prices: tuple[float, ...] | None,
+    first: StructurePoint,
+    second: StructurePoint,
+) -> StructurePoint:
+    """Resolve a dual crossing only from a supplied, OHLC-consistent path."""
+    if prices is None or len(prices) < 2:
+        raise ValueError("OHLC cannot determine the intrabar boundary order")
+    if not all(isfinite(price) for price in prices) or (
+        prices[0], max(prices), min(prices), prices[-1]
+    ) != (candle.open, candle.high, candle.low, candle.close):
+        raise ValueError("intrabar prices must derive the supplied OHLC exactly")
+    lower, upper = sorted((first, second), key=lambda point: point.price)
+    for price in prices:
+        if price < lower.price:
+            return lower
+        if price > upper.price:
+            return upper
+    raise ValueError("intrabar path did not cross a boundary")
 
 
 class StructureRelationship(Enum):

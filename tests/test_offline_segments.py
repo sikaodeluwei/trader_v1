@@ -1,5 +1,6 @@
 """Behavioral tests for selected-level offline market-segment analysis."""
 
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from importlib import import_module
 from importlib.util import find_spec
@@ -640,6 +641,27 @@ def test_bms_touch_remains_pullback_only() -> None:
     assert result.bms.status is EvaluationStatus.AVAILABLE
     assert result.bms.value is not None
     assert result.bms.value.status is PullbackStructureStatus.PULLBACK_ONLY
+
+
+@pytest.mark.parametrize(("path", "bms", "sms"), [
+    # First strict crossing can precede the candle's eventual high or low.
+    ((107.5, 95, 120.5, 94, 121, 107.5),
+     PullbackStructureStatus.BMS_CONFIRMED, SMSStructureStatus.PARENT_CONTINUED),
+    ((107.5, 120, 94.5, 121, 94, 107.5),
+     PullbackStructureStatus.NOT_A_PULLBACK, SMSStructureStatus.SMS_CONFIRMED),
+])
+def test_first_observed_crossing_controls_despite_identical_ohlc(path, bms, sms):
+    window = range_window({7: (121.0, 94.0)}, count=8)
+    last = replace(window.candles[-1], intrabar_prices=path)
+    window = replace(window, candles=(*window.candles[:-1], last))
+    request = replace(bms_request(), sms=sms_request().sms)
+    result = load_segments_api().evaluate_selected_segment(
+        window, bms_uptrend_hierarchy(), request,
+    )
+    assert result.bms.status is EvaluationStatus.AVAILABLE
+    assert result.sms.status is EvaluationStatus.AVAILABLE
+    assert result.bms.value.status is bms
+    assert result.sms.value.status is sms
 
 
 def test_bms_ohlc_dual_crossing_is_explicitly_ambiguous() -> None:
