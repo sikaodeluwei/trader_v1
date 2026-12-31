@@ -45,7 +45,7 @@ def evaluate(five, thirty, selection=None, answers=None, max_points=None):
     if max_points is not None and (type(max_points) not in (float, int)
                                    or not 0 < max_points < float("inf")):
         raise ValueError("Enter a positive finite risk limit in points.")
-    result = dict(bias="watch", stage="30m parent", questions=[], steps={})
+    result = dict(bias="watch", stage="30m parent", questions=[], steps={}, suggestions={})
 
     def stop(reason, status="wait"):
         if status in ("reset", "reassess", "skip"):
@@ -86,6 +86,12 @@ def evaluate(five, thirty, selection=None, answers=None, max_points=None):
     if not s["counter"]:
         return stop("Waiting for a completed 30m " + label + ".")
     missing = ask("parent_phase", "parent_scale")
+    hints = result["suggestions"]
+    reading = p["evidence"]
+    if reading["phase"]:
+        hints["parent_phase"] = "Late" if reading["phase"] == "late" else "Early or continuing"
+    if reading["scale"] in ("smaller", "larger"):
+        hints["parent_scale"] = "Too small" if reading["scale"] == "smaller" else "Larger"
     if answers.get("parent_phase") == "Late":
         return stop("Parent too late.", "skip")
     if answers.get("parent_scale") == "Too small":
@@ -125,6 +131,17 @@ def evaluate(five, thirty, selection=None, answers=None, max_points=None):
     if confirmation and not evidence:
         return stop("Await a held medium break or matching reversal.")
     missing = ask("correction_phase", "correction_scale", "form")
+    reading = c["evidence"]
+    if reading["phase"] == "late" or ending["medium"]["state"] == "held" or ending["pattern"]:
+        hints["correction_phase"] = "Late or ending"
+    elif reading["phase"] == "continuing" and not evidence:
+        hints["correction_phase"] = "Still developing"
+    # The accepted parent is at least 30m. A larger-than-5m move
+    # cannot be ranked against that parent from this chart alone.
+    if reading["scale"] in ("smaller", "current"):
+        hints["correction_scale"] = "Smaller"
+    if reading["short"]["form"] and reading["medium"]["form"] in (None, reading["short"]["form"]):
+        hints["form"] = reading["short"]["form"]
     if confirmation:
         missing |= ask("correction_end")
     if answers.get("correction_scale") == "Equal or larger":

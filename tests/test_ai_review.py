@@ -50,6 +50,10 @@ def test_workflow_questions_stop_at_the_reached_chart_and_match_exact_close(tmp_
     notes = load_judgments(path, r.dataset)
     w = assisted(snap, notes, 151)["workflow"]
     assert w["stage"] == "5m correction" and "plan" not in w
+    assert w["suggestions"]["form"] == "Complex"
+    assert "form" in judgment_packet(snap, answers)["choices"]
+    assert w["status"] == "review" and w["steps"]["5m"]["phase"] is None
+    assert w == judgment_packet(Replay(r.bars[:151], synthetic=True).snapshot(151), answers)["evidence"]["decision"]
     assert "hourly" not in w["steps"]["5m"]["evidence"]["macd"]
     assert w["steps"]["5m"]["evidence"]["momentum"]["points"] == snap["strategy"]["correction"]["components"]
     assert assisted(r.snapshot(152), notes, 151) is None

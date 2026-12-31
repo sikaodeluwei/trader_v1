@@ -116,6 +116,7 @@ dialog select {margin-top:15px;flex:1;min-width:0}
 #strategyForm,#report {overflow:auto;max-height:90vh}
 #fields label {display:grid;grid-template-columns:2fr 3fr;margin-top:8px}
 #fields select {margin:0;text-transform:none;padding:6px}
+#fields button {margin-top:4px;font-size:12px;color:var(--blue);white-space:normal}
 #strategyForm {width:min(550px,95vw)}
 #diagnostics,#parentNote,#budget,#preview,#simulate {margin-top:14px}
 #budget:not([hidden]) {display:grid;gap:6px}

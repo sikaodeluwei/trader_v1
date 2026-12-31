@@ -6,6 +6,7 @@ from itertools import groupby
 from statistics import mean, median
 
 from trading.analysis.leg import leg_macd
+from trading.analysis.leg_structure import phase_reading, scale_reading, swing_path
 from trading.definitions.momentum import Overlap, score_momentum
 
 
@@ -45,9 +46,11 @@ def _move(frame, start, end, sign, *, explain=False):
                 all(f["lower"] <= b["low"] and b["high"] <= f["upper"]
                     for b in bars[start:end+1]) for f in frame["formations"])
     pullbacks = sum(key for key, _ in groupby(counter))
+    short = swing_path(frame, start, end, sign, "short")
+    complex_count = sum(p["shape"] == "two-leg" for p in short["interruptions"]) or None
     score = score_momentum(bars=len(indices), large_trend_bars=large, aligned_trend_bars=aligned,
                            effective_pullbacks=pullbacks,
-                           complex_pullbacks=None, valid_unfilled=len(zones),
+                           complex_pullbacks=complex_count, valid_unfilled=len(zones),
                            overlap=grade, in_range=boxed)
     high = sign == 1
     side = "high" if high else "low"
@@ -69,9 +72,13 @@ def _move(frame, start, end, sign, *, explain=False):
     if explain:
         adjacent = sum(z["kind"] == "ADJACENT" and z["direction"] == direction
                        and start < z["index"] <= end for z in frame["zones"])
-        move["evidence"] = dict(macd=leg_macd(frame, start, end, sign),
+        macd = leg_macd(frame, start, end, sign)
+        phase, phase_reason = phase_reading(frame, start, end, sign, macd)
+        scale, scale_reason = scale_reading(frame, start, end, sign, macd["path"], short)
+        move["evidence"] = dict(macd=macd, short=short, medium=swing_path(frame, start, end, sign, "medium"),
+                                phase=phase, phase_reason=phase_reason, scale=scale, scale_reason=scale_reason,
                                 momentum=dict(bars=len(indices), aligned=aligned, large=large,
-                                              opposing_runs=pullbacks, complex_pullbacks=None,
+                                              opposing_runs=pullbacks, complex_pullbacks=complex_count,
                                               fvg=len(zones), adjacent=adjacent, overlap=overlap,
                                               points=asdict(score)))
     return move

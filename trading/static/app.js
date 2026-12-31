@@ -516,7 +516,7 @@ function parentEvidence(s,audit) {
     audit.bars_at_tip+" completed 30m bars through the extreme"];
   if(missing.length) lines.push("Insufficient history there for EMA "+missing.join(", "));
   if(s.parent.dif==null) lines.push("DIF unavailable there");
-  if(s.parent.weaker==null) lines.push("No matching pair of completed MACD waves. Phase remains open.");
+  if(s.parent.weaker==null) lines.push("No matching pair of completed MACD waves. Any phase estimate is provisional.");
   record(panel,"Defined move · "+s.parent.estimate+"/10",lines);
   const m=audit.recent;
   $("compareOrigin").hidden=false;
@@ -551,7 +551,8 @@ function activeDecision() {
   return saved?JSON.parse(saved.detected).workflow:(data.assisted?.workflow || data.workflow);
 }
 
-function legEvidence(box,chart,{macd, momentum:m}) {
+function legEvidence(box,chart,reading) {
+  const {macd, momentum:m}=reading;
   const details=document.createElement("details"), title=document.createElement("summary");
   title.textContent=chart+" · MACD and momentum";
   details.className="legEvidence";
@@ -579,12 +580,24 @@ function legEvidence(box,chart,{macd, momentum:m}) {
     lines.push("Opposite crossover on bar starting "+stamp(c.confirmed_on));
     if(!c.full_runs_inside) lines.push("Some histogram bars are outside the move.");
   } else lines.push("No confirmed pair of price and DIF extremes for this move.");
-  lines.push("Judge scale and phase separately. A return near zero needs chart context.");
+  if(reading.short) {
+    lines.push("Phase of the selected move · "+reading.phase_reason,
+      "Scale on "+chart+" · "+reading.scale_reason);
+    for(const level of ["short","medium"]) {
+      const swing=reading[level];
+      const title=level==="short"?"Short swings":"Medium swings";
+      const points=swing.interruptions.map(p=>p.shape+" · "+stamp(p.start)+" to "+stamp(p.resume)+
+        " · "+p.turns.length+" counter turns");
+      record(details,title+" · "+(swing.form || "unclear")+" · "+swing.pushes+" confirmed pushes",points);
+    }
+  }
   record(details,"Phase and scale",lines);
   const pts=m.points;
   record(details,"Momentum estimate",[
     "Trend "+pts.trend+" · "+m.aligned+"/"+m.bars+" aligned bodies, "+m.large+" large",
-    m.opposing_runs+" opposing runs used as pullbacks · complexity ungraded",
+    m.opposing_runs+" opposing runs used as pullbacks",
+    m.complex_pullbacks?m.complex_pullbacks+" distinct two-leg pullbacks on the short line"+
+      (m.complex_pullbacks>=2?" · −1 included":" · no deduction"):"No two-leg deduction",
     "Imbalance "+pts.imbalance+" · "+m.fvg+" open FVGs · "+m.adjacent+" adjacent gaps excluded",
     "Overlap "+pts.overlap+" · "+(m.overlap==null?"unavailable":pct(m.overlap))+" · range adjustment "+pts.background
   ]);
@@ -602,6 +615,13 @@ function describeDecision(box,w) {
       "Scale "+(m.scale || "unclear")+" · defence "+valueOfLine(m.defence.level)+" · "+m.defence.state,
       weaker==null?"No completed MACD comparison":(!comparison?"MACD":comparison.at_tip?"At the extreme":"Earlier pushes")+
         " · "+(weaker.length?"weaker "+weaker.join(", "):"no measured weakening")];
+    if(m.evidence?.short) {
+      const e=m.evidence;
+      lines.push("Suggested for this move · "+(e.phase || "phase unclear")+" · "+
+        (e.scale?e.scale+" scale on "+chart:"scale unclear"));
+      if(chart==="5m") lines.push("Correction form · short "+(e.short.form || "unclear")+
+        " · medium "+(e.medium.form || "unclear"));
+    }
     if(m.counter_move) lines.push(m.counter_move.label+" · "+(m.counter_move.time?stamp(m.counter_move.time):"waiting"));
     else {
       lines.push(pct(move.depth)+" retraced · "+move.turns+" confirmed turns · "+move.ending.evidence);
@@ -723,13 +743,27 @@ function showStage(w,answers) {
   $("fields").replaceChildren();
   for(const key of w.questions) {
     const label=document.createElement("label"), select=document.createElement("select");
-    label.textContent=key.replaceAll("_"," ");
+    const name=document.createElement("span");
+    name.textContent=key.replaceAll("_"," ");
+    label.append(name);
     select.name=key;
     select.add(new Option("Unclear",""));
     for(const option of questions[key]) select.add(new Option(option,option));
     select.value=answers[key] || "";
     label.append(select);
     $("fields").append(label);
+    const suggested=w.suggestions?.[key];
+    if(suggested && suggested!==select.value) {
+      const use=document.createElement("button");
+      use.type="button";
+      use.textContent="Use suggestion · "+suggested;
+      use.onclick=()=>{
+        select.value=suggested;
+        select.dispatchEvent(new Event("input",{bubbles:true}));
+        use.hidden=true;
+      };
+      $("fields").append(use);
+    }
   }
   $("budget").hidden=w.stage!=="risk";
   $("simulate").hidden=data.instrument!=="MES" || w.status!=="candidate" || data.cursor===data.total;
@@ -1176,7 +1210,12 @@ run(async()=>{
   await load();
   if(data && (params.get("parent")==="1" || params.get("ai")==="1")) $("diagnostics").open=true;
   $("onlyAi").checked=!!data?.has_ai_reviews && params.get("ai")==="1";
-  if(data && !monitorTimer && Number.isInteger(cursor) && cursor!==data.cursor &&
+  const trend=params.get("trend");
+  if(data && !monitorTimer && trend!==null) {
+    if(!/^\d+,\d+$/.test(trend) || !Number.isInteger(cursor) || cursor<Number($("seek").min) || cursor>data.total)
+      throw Error("Use a replay cursor and two 30m bar indices for the trend.");
+    await load(cursor,null,trend.split(",").map(Number));
+  } else if(data && !monitorTimer && Number.isInteger(cursor) && cursor!==data.cursor &&
      cursor>=Number($("seek").min) && cursor<=data.total)
     await load(cursor);
   if(data?.history_available && location.hash==="#study") await showReport();

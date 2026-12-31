@@ -38,6 +38,8 @@ The [Episodes 278–279 checklist](docs/course-review/strategy-278-279.md) start
 
 Open **MACD and momentum** on either reached chart to inspect the selected move. The 30m panel also compares whole clock hours inside that move. Later DIF readings, confirmed price and indicator extremes, and the inputs to the strength estimate appear separately. **Next unresolved in study** jumps to a judgment still open after applying the study's offline notes. The private journal stays separate from that queue.
 
+The strategy panel distinguishes detected readings from saved judgments. **Use suggestion** fills one field for review. **Check decision** recalculates the reached stages. A chart-relative scale reading of “current” still needs acceptance. Compare the short and medium swing lines when the correction form is unclear. To reopen a selected interval, append `?cursor=1758&parent=1&trend=195,290` to the corresponding replay address. The cursor counts closed 5m bars and the two inclusive 30m indices start at zero. These indices depend on the dataset.
+
 1. Define the move. Review its origin, direction, phase, strength estimate, scale, medium defence and first counter-move. Watch ends the decision.
 2. On 5m, check the correction from the turn, its phase, strength, relative scale, defence and evidence of ending. Where confirmation is required, a reviewer cannot supply missing chart evidence.
 3. Check the signal class and shape, the strength of the same-bar engulf or next-bar entry, and location on both charts. The two illustrated combinations and unresolved cases are described in the lesson notes.
