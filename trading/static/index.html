@@ -91,6 +91,7 @@
         <button id="assessSetup" class="primary" hidden>Assess setup</button>
         <p id="decision" role="status" hidden></p>
         <button id="nextTrigger" hidden>Next trigger</button>
+        <label id="parentFilter" hidden><input type="checkbox" id="onlyParent">Only parent score ≥5 with defence</label>
         <button id="studyReport" hidden>Study · reveals later outcomes</button>
       </article>
       <article class="panel">
@@ -159,10 +160,19 @@
   <div class="row status"><h2>Historical study</h2><button id="dismissReport">Close</button></div>
   <p id="totals"></p>
   <p id="verdicts"></p>
+  <p id="endings"></p>
+  <p id="warnings"></p>
   <p id="outcomes"></p>
   <p id="screenedOutcomes"></p>
   <p>One hypothetical unit per tracked signal, next open to signal stop or T1. Unreviewed triggers. Includes no costs. Select a time to replay the decision.</p>
-  <div class="row"><label>Show <select id="caseFilter"><option value="cases">All tracked outcomes</option><option value="screened">Parent checks only</option><option value="notes">Chart notes</option><option value="triggers">All triggers</option></select></label></div>
+  <div class="row"><label>Show <select id="caseFilter">
+    <option value="cases">All tracked outcomes</option>
+    <option value="screened">Filtered outcomes</option>
+    <option value="eligible">Parent checks passed</option>
+    <option value="patterns">Reversal patterns</option>
+    <option value="notes">Chart notes</option>
+    <option value="triggers">All triggers</option>
+  </select></label></div>
   <div id="caseList"></div>
 </dialog>
 </body>

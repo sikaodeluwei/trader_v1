@@ -111,12 +111,16 @@ def _totals(history):
 def run(replay, directory):
     directory.mkdir(parents=True, exist_ok=False)
     counts, reasons, screens, provisional = Counter(), Counter(), Counter(), Counter()
+    endings, warnings, focus = Counter(), Counter(), Counter()
     with (directory / "decisions.jsonl").open("w", encoding="utf8") as stream:
         def record(row):
             counts[row["status"]] += 1
             reasons[row["reason"]] += 1
             if "screen" in row:
                 screens[row["screen"]] += 1
+                endings[row["correction"]["ending"]["evidence"]] += 1
+                warnings.update(row["quality"]["warnings"])
+                focus[row["review_focus"]] += 1
                 verdict, explanation = assess(row, provisional_answers(row))
                 provisional[verdict] += 1
                 row = dict(row, provisional=verdict, explanation=explanation)
@@ -130,7 +134,7 @@ def run(replay, directory):
                    from_bar=replay.bars[0].timestamp.isoformat(),
                    through=(replay.bars[-1].timestamp+STEP).isoformat(),
                    bars=len(replay.bars), decisions=counts, reasons=reasons, screens=screens,
-                   provisional=provisional,
+                   provisional=provisional, endings=endings, warnings=warnings, review_focus=focus,
                    study="Unreviewed mechanical triggers, one unit, next open, signal stop, T1",
                    costs_included=False, parent_checks=_totals(screened), **_totals(history))
     for name, content in (("study", history), ("parent-checks", screened), ("summary", summary)):

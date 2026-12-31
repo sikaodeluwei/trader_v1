@@ -299,9 +299,9 @@ function chart(svg, f, mini=false) {
           }
         }
         if(s.plan && frame==="five") {
-          for(const [key,c] of [["t1","#00836d"],["stop","#c34256"]]) {
-            const level=s.plan[key];
-            if(level<low || level>high) continue;
+          for(const [key,c,level] of [["t1","#00836d",s.plan.t1],["stop","#c34256",s.plan.stop],
+                ["level","#a06100",s.quality?.obstacle]]) {
+            if(level==null || level<low || level>high) continue;
             line(left,y(level),right,y(level),c,"4 4");
             label(left+15,y(level)-4,key.toUpperCase(),c);
           }
@@ -485,6 +485,14 @@ function draw() {
   $("flag").disabled=!data[frame].bars.length;
 }
 
+function breakText(name, reading) {
+  if(reading.level==null) return name+" · no confirmed level";
+  const path=reading.following.map(b=>b?"outside":"inside");
+  return [name+" "+price(reading.level),reading.state,
+    reading.closed?"first close on "+reading.closed.slice(11,16)+" bar":"",
+    path.length?"next closes "+path.join(", "):""].filter(Boolean).join(" · ");
+}
+
 function strategyReading() {
   const s=data.strategy;
   $("route").textContent=[s.bias,s.status].filter(Boolean).join(" · ");
@@ -493,17 +501,32 @@ function strategyReading() {
   for(const [name,m] of [["30m parent",s.parent],["5m correction",s.correction]]) {
     if(!m) continue;
     const lines=[m.start.slice(11,16)+" – "+m.end.slice(11,16)+" UTC · "+m.bars+" bars",
-      "Defence "+(m.defence==null?"unconfirmed":price(m.defence)+(m.defence_crossed?" crossed":"")),
+      m.ending?breakText("Medium",m.ending.medium):"Defence "+valueOfLine(m.defence),
       m.weaker==null?"No MACD comparison":m.weaker.length?"Weaker "+m.weaker.join(", "):"No measured weakening"];
     if(m.depth!=null) lines.push(Math.round(m.depth*100)+"% retraced · "+m.turns+" confirmed turns");
+    if(m.ending) lines.push(breakText("Inner",m.ending.short),m.ending.evidence);
     record($("moves"),name+" · "+names[m.direction]+" · "+(m.estimate>0?"est. "+m.estimate+"/10":"ungraded"),lines);
   }
   const p=s.plan;
+  if(s.quality) {
+    const q=s.quality;
+    const lines=["Signal body "+pct(q.signal_body)+" · overlap "+
+      (s.test.overlap==null?"unknown":pct(s.test.overlap))+" · entry body "+pct(q.body)];
+    if(q.obstacle!=null) lines.push("Nearest unbroken level "+price(q.obstacle)+
+      " · "+price(Math.abs(p.reference-q.obstacle))+" pts away");
+    record($("moves"),s.review_focus,lines);
+    if(q.warnings.length) {
+      const warning=document.createElement("p");
+      warning.className="warning";
+      warning.textContent=q.warnings.join(" · ");
+      $("moves").append(warning);
+    }
+  }
   $("levels").hidden=!p;
   if(p) $("levels").textContent=(s.test.same_bar?"Same":"Next")+" bar · trigger "+price(s.test.trigger)+
     " · stop "+price(p.stop)+" · T1 "+price(p.t1)+" ("+price(p.reward_risk)+"R at close) · projected T2 "+price(p.t2);
   $("assessSetup").hidden=!p || !!monitorTimer;
-  $("nextTrigger").hidden=$("studyReport").hidden=!data.history_available;
+  $("parentFilter").hidden=$("nextTrigger").hidden=$("studyReport").hidden=!data.history_available;
   $("nextTrigger").disabled=false;
   $("nextTrigger").textContent="Next trigger";
   const saved=journal.reviews.find(r=>r.dataset===data.dataset && r.layer==="strategy" && r.observed_at===data.as_of);
@@ -526,7 +549,9 @@ $("assessSetup").onclick=()=>run(async()=>{
   }
   $("basis").value="";
   $("setupError").textContent="";
-  $("setupTime").textContent=stamp(data.as_of)+" · "+data.strategy.screen;
+  const s=data.strategy;
+  $("setupTime").textContent=[stamp(data.as_of),s.screen,s.correction.ending.evidence,
+    ...s.quality.warnings].join(" · ");
   $("strategyForm").showModal();
 });
 $("dismiss").onclick=()=>$("strategyForm").close();
@@ -549,7 +574,11 @@ $("checklist").onsubmit=e=>{
 function listCases(report) {
   const mode=$("caseFilter").value;
   const outcomes=mode==="cases" || mode==="screened";
-  const rows=outcomes?report[mode]:report.triggers.filter(r=>mode==="triggers" || r.review?.note);
+  const rows=outcomes?report[mode]:report.triggers.filter(r=>{
+    if(mode==="eligible") return r.eligible;
+    if(mode==="patterns") return r.ending?.pattern;
+    return mode==="triggers" || r.review?.note;
+  });
   $("caseList").replaceChildren();
   for(const r of rows) {
     const box=document.createElement("div"), link=document.createElement("a");
@@ -561,7 +590,8 @@ function listCases(report) {
     line.textContent=outcomes?[r.attempt,r.fill==null?"No fill":"Entry "+price(r.fill),
       r.outcome.replaceAll("_"," "),r.exit_price!=null?"Exit "+price(r.exit_price):"",
       r.points!=null?signed(r.points)+" pts":""].filter(Boolean).join(" · "):
-      [r.screen,r.review?.verdict || r.provisional,r.review?.note].filter(Boolean).join(" · ");
+      [r.screen,r.ending?.evidence,r.focus,...(r.quality?.warnings || []),
+        r.review?.verdict || r.provisional,r.review?.note].filter(Boolean).join(" · ");
     box.append(line);
     $("caseList").append(box);
   }
@@ -573,6 +603,8 @@ async function showReport() {
   const report=await request("/study"), s=report.summary;
   const counts=obj=>Object.entries(obj).map(([k,v])=>v+" "+k.replaceAll("_"," ")).join(" · ");
   $("totals").textContent=s.instrument+" · "+s.bars+" bars · "+counts(s.decisions);
+  $("endings").textContent=s.endings?"Correction readings · "+counts(s.endings):"";
+  $("warnings").textContent=s.warnings?"Entry flags can overlap · "+counts(s.warnings):"";
   const notes=report.triggers.filter(r=>r.review?.note);
   const skipped=report.triggers.filter(r=>(r.review?.verdict || r.provisional)==="Pass").length;
   $("verdicts").textContent="Provisional · "+skipped+" ruled out · "+(report.triggers.length-skipped)+
@@ -587,9 +619,10 @@ async function showReport() {
   $("report").showModal();
 }
 $("studyReport").onclick=()=>run(showReport);
+$("onlyParent").onchange=strategyReading;
 $("nextTrigger").onclick=()=>run(async()=>{
   pause();
-  const next=await request("/next-trigger?cursor="+data.cursor);
+  const next=await request("/next-trigger?cursor="+data.cursor+($("onlyParent").checked?"&parent=1":""));
   if(next==null) {
     $("nextTrigger").disabled=true;
     $("nextTrigger").textContent="No further triggers";
@@ -742,8 +775,10 @@ function showLog(show) {
       const result=JSON.parse(r.detected);
       const selections=Object.entries(result.answers).filter(([,v])=>v)
         .map(([k,v])=>k.replaceAll("_"," ")+" · "+v);
+      const s=result.strategy;
       record($("reviews"),r.issue+" · "+result.explanation+" · "+r.source,
-        [stamp(r.observed_at),r.reason,...selections]);
+        [stamp(r.observed_at),r.reason,s.correction?.ending?.evidence,
+          ...(s.quality?.warnings || []),...selections].filter(Boolean));
       continue;
     }
     const item=r.layer==="review"?JSON.parse(r.detected)[0]:null;

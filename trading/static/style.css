@@ -98,6 +98,8 @@ dialog {width:min(420px,95vw);padding:24px;color:var(--ink)}
 dialog::backdrop {background:#16224055}
 dialog select {margin-top:15px;flex:1;min-width:0}
 #strategy button {margin-top:12px;width:100%}
+#parentFilter {margin-top:9px;color:var(--muted)}
+#moves .warning {color:#935106}
 #route,#fields label {text-transform:capitalize}
 #moves .record {font-size:13px;padding-top:10px;margin-top:10px}
 #moves p {margin:2px 0}

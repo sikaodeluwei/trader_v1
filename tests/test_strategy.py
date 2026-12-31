@@ -6,7 +6,8 @@ import pytest
 from trading.analysis.replay import Bar, Replay, STEP, example_bars
 from trading.history import run, study
 from trading.journal import Journal
-from trading.strategy import QUESTIONS, assess, inspect_setup, provisional_answers
+from trading.strategy import (QUESTIONS, _break_reading, _ending, _entry_quality, assess,
+                              inspect_setup, provisional_answers, review_focus)
 from trading.web import _report
 
 
@@ -127,6 +128,8 @@ def test_scan_matches_replay_after_gap_and_reports_only_matching_dataset(tmp_pat
     report = _report(replay, folder)
     assert len(report["triggers"]) == summary["decisions"]["review"] == 2
     assert sum(summary["provisional"].values()) == 2
+    assert sum(summary["endings"].values()) == 2
+    assert sum(summary["review_focus"].values()) == 2
     assert [case["cursor"] for case in report["screened"]] == [141]
     assert summary["parent_checks"]["tracked"] == 1
     assert summary["parent_checks"]["resolved"] == 0
@@ -138,3 +141,51 @@ def test_scan_matches_replay_after_gap_and_reports_only_matching_dataset(tmp_pat
         _report(Replay(bars, synthetic=True), folder)
     with pytest.raises(FileExistsError):
         run(replay, folder)
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_break_needs_a_later_close_and_preserves_failed_hold(sign):
+    def bar(i, wick, close):
+        return dict(time=str(i), close=100 + sign*close,
+                    **{("high" if sign == 1 else "low"): 100 + sign*wick})
+
+    bars = [bar(0, 3, 1), bar(1, 0, -1), bar(2, 1, 0), bar(3, 3, 2),
+            bar(4, 2, 1), bar(5, 2, 1), bar(6, 2, 1), bar(7, 1, -1), bar(8, 3, 1)]
+    readings = [_break_reading(bars[:n], 0, 100, sign) for n in range(2, 10)]
+    assert [r["state"] for r in readings] == [
+        "intact", "wick only", "closed beyond", "held", "held", "held", "back inside", "recovered"]
+    assert readings[2]["first"] == "2" and readings[2]["closed"] == "3"
+    assert readings[2]["following"] == []
+    assert readings[-1]["following"] == [True, True, True]
+
+
+def test_inner_break_and_unrelated_reversals_do_not_confirm_the_correction():
+    reversal = dict(direction="bullish", extreme=1, status="pattern")
+    five = dict(short=[dict(index=1, kind="high", price=103)],
+                bars=[{}, {}, {}, dict(time="3", high=104, close=104)],
+                structure={"short": {"reversal": reversal}})
+    ending = _ending(five, 0, 2, 1, 106)
+    assert ending["evidence"] == "Internal break only"
+    setup = dict(parent=dict(estimate=6, defence=99),
+                 correction=dict(estimate=3, ending=ending), quality=dict(warnings=[]))
+    assert review_focus(setup) == "Await end evidence"
+    reversal.update(extreme=2, direction="bearish")
+    assert not _ending(five, 0, 2, 1, 106)["pattern"]
+    reversal.update(direction="bullish")
+    setup["correction"]["ending"] = _ending(five, 0, 2, 1, 106)
+    assert review_focus(setup) == "Review phase, scale and signal"
+    setup["quality"]["warnings"].append("overlap")
+    assert review_focus(setup) == "Check entry quality"
+
+
+def test_signal_overlap_is_distinct_from_entry_body_and_old_levels_can_survive():
+    five = dict(gaps=[1], bars=[{}]*5+[dict(close=100)],
+                isolated=[dict(index=i, kind="high", price=v)
+                          for i, v in enumerate([101, 106, 103, 102])],
+                candle=[dict(breaks=[]) for _ in range(6)])
+    five["candle"][4].update(geometry=dict(body_ratio=.7), overlap=1)
+    five["candle"][5].update(geometry=dict(body_ratio=.4), overlap=.1, breaks=[dict(source=3)])
+    q = _entry_quality(five, 4, 1, 110)
+    assert (q["signal_body"], q["body"], q["obstacle"]) == (.7, .4, 103)
+    assert len(q["warnings"]) == 3
+    assert _entry_quality(five, 4, 1, 103)["obstacle"] is None

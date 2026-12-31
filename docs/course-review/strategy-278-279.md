@@ -50,6 +50,14 @@ The diagram does not say how to handle every mixed pairing. Its “weak” wordi
 - For each leg, its origin, direction, phase, momentum, scale and defence. Separate the observation that a correction began from evidence of its end and any subsequent entry decision.
 - [Chapter 3](chapter-3.md) covers range scale. [Chapters 4](chapter-4.md) and [5](chapter-5.md) help interpret shapes in context. [Chapter 6](chapter-6.md) distinguishes pullbacks. [Chapter 7](chapter-7.md) separates crossing and follow-through. [Chapter 8](chapter-8.md) supplies momentum evidence. [Chapter 9](chapter-9.md) separates reversal structures from subsequent outcomes.
 
+## Correction end and entry review
+
+The [Episode 173 examples](strategy-aids.md) separate signal shape, location and entry strength. The replay measures the signal's coverage by the union of the two preceding ranges, the two body fractions and the closest unbroken isolated high or low between the entry close and T1. It checks older levels in the same uninterrupted sequence even if a newer one has broken. Full coverage, an entry body no larger than half its range, and an intervening level are review flags. These engineering choices neither impose an 80% cutoff nor classify a trade by its outcome.
+
+After the deepest correction wick, test two 5m levels separately. One is the medium defence. The other is the last opposing short pivot strictly inside the correction. A touch leaves the line intact. A wick through it, a close beyond and one or more subsequent closes holding outside are separate observations. The first three later closes remain visible. A close back on or inside the level interrupts a hold even if the price later recovers. This describes the price path relative to the level available at the replay cursor. A pivot may have become known after the first crossing.
+
+A [Chapter 9](chapter-9.md) short reversal pattern must match the correction extreme and parent direction. An internal break alone cannot supply it. When confirmation is required, the replay looks for a held medium break or a matching short reversal before shifting review to the entry. A reviewer still decides validity. None of these observations changes the earlier trigger-only study or opens a position.
+
 ## Replay implementation and assumptions
 
 These are engineering choices for testing the lesson. The [strategy](../../trading/strategy.py) uses the latest four confirmed short pivots on the completed 30m chart. In an uptrend it pairs the first low with the last high, reversing the rule for a decline. The 5m correction starts at the last matching extreme in that half hour and runs to the deepest opposing wick since then. A fresh parent extreme or a move through the origin resets the selection. A crossed medium defence calls for reassessment. The approved Chapter 2 hierarchy remains unchanged.

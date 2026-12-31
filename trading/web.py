@@ -46,7 +46,8 @@ def _report(replay, directory):
     with (directory / "decisions.jsonl").open(encoding="utf8") as stream:
         triggers = [dict(cursor=r["cursor"], as_of=r["as_of"], bias=r["bias"],
                          screen=r["screen"], provisional=r["provisional"], eligible=meets_parent_checks(r),
-                         review=reviews.get(r["cursor"]))
+                         focus=r.get("review_focus"), ending=r["correction"].get("ending"),
+                         quality=r.get("quality"), review=reviews.get(r["cursor"]))
                     for r in map(json.loads, stream) if r["status"] == "review"]
     return dict(summary=summary, cases=cases, screened=screened, triggers=triggers)
 
@@ -87,12 +88,14 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
             if url.path == "/study" and report is not None:
                 return self.respond(report)
             if url.path == "/next-trigger" and report is not None:
+                params = parse_qs(url.query)
                 try:
-                    cursor = int(parse_qs(url.query).get("cursor", [""])[0])
+                    cursor = int(params.get("cursor", [""])[0])
                 except ValueError:
                     return self.respond({"error": "Expected a replay cursor."}, 400)
+                filtered = params.get("parent") == ["1"]
                 return self.respond(next((r["cursor"] for r in report["triggers"]
-                                          if r["cursor"] > cursor), None))
+                                          if r["cursor"] > cursor and (not filtered or r["eligible"])), None))
             if url.path == "/snapshot":
                 if isinstance(replay, NinjaChart):
                     return self.respond(replay.latest(datetime.now(timezone.utc)))

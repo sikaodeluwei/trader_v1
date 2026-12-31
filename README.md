@@ -44,7 +44,9 @@ python -m trading.history --mnq-history "private-data/MNQ 09-26.Last.txt" --out 
 python -m trading.web --mnq-history "private-data/MNQ 09-26.Last.txt" --study "$study" --port 8767
 ```
 
-For MES use `--csv private-data/mes.csv` in both commands. **Next trigger** jumps to the next decision without showing its outcome. **Study** reveals later prices. It compares all mechanical triggers with a separate run requiring a parent estimate of at least five and a confirmed medium defence. Both ignore subjective approvals. They use one hypothetical unit at the following open, signal wick stop and T1, excluding costs. A gap or an ambiguous first hit leaves the result unresolved. These studies are separate from the trade journal.
+For MES use `--csv private-data/mes.csv` in both commands. **Next trigger** jumps to the next decision without showing its outcome. Restrict it to a parent estimate of at least five with a confirmed medium defence using the checkbox below it. Read the correction panel for an internal break, the medium defence and the next closed bars. Check the signal's overlap, entry body and nearest unbroken level before T1. **Strategy legs** marks that level in amber.
+
+**Study** reveals later prices. It compares all mechanical triggers with a separate run requiring the same parent checks. Both ignore subjective approvals. They use one hypothetical unit at the following open, signal wick stop and T1, excluding costs. A gap or an ambiguous first hit leaves the result unresolved. These studies are separate from the trade journal. Older study directories need a fresh scan in a new directory to include the correction and entry summaries.
 
 The directory holds each close in `decisions.jsonl`, tracked cases in `study.json` and `parent-checks.json`, and totals in `summary.json`. Optional local `assessments.json` chart notes can accompany the same dataset. Private files include prices. Keep them outside Git.
 

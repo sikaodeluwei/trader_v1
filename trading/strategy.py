@@ -66,6 +66,88 @@ def _move(frame, start, end, sign):
                 dif=last["dif"], averages=[last[f"ema{period}"] for period in (21, 55, 144)])
 
 
+def _break_reading(bars, deepest, level, sign):
+    """Price path since the correction extreme, using the level known now."""
+    if level is None:
+        return dict(state="unavailable", level=None)
+    side = "high" if sign > 0 else "low"
+    first = closed = None
+    following = []
+    returned = False
+    for bar in bars[deepest+1:]:
+        if first is None and sign * (bar[side] - level) > 0:
+            first = bar["time"]
+        beyond = sign * (bar["close"] - level) > 0
+        if closed is None and beyond:
+            closed = bar["time"]
+        elif closed is not None:
+            returned |= not beyond
+            if len(following) < 3:
+                following.append(beyond)
+    if closed is None:
+        state = "wick only" if first else "intact"
+    elif not following:
+        state = "closed beyond"
+    elif sign * (bars[-1]["close"] - level) <= 0:
+        state = "back inside"
+    elif returned:
+        state = "recovered"
+    else:
+        state = "held"
+    return dict(level=level, state=state, first=first, closed=closed, following=following)
+
+
+def _ending(five, pivot, deepest, sign, defence):
+    """Keep the inner swing, medium defence and same-level reversal distinct."""
+    side = "high" if sign > 0 else "low"
+    inner = next((p["price"] for p in reversed(five["short"])
+                  if pivot < p["index"] < deepest and p["kind"] == side), None)
+    bars = five["bars"]
+    medium = _break_reading(bars, deepest, defence, sign)
+    short = _break_reading(bars, deepest, inner, sign)
+    reversal = five["structure"]["short"].get("reversal")
+    pattern = bool(inner is not None and reversal and reversal["status"] == "pattern"
+                   and reversal["direction"] == ("bullish" if sign > 0 else "bearish")
+                   and reversal["extreme"] == deepest)
+    if medium["state"] == "held":
+        evidence = "Medium break held"
+    elif pattern:
+        evidence = "Short reversal pattern"
+    elif medium["state"] == "closed beyond":
+        evidence = "Await follow-through"
+    elif short["state"] in ("closed beyond", "held", "recovered"):
+        evidence = "Internal break only"
+    else:
+        evidence = "End unresolved"
+    return dict(medium=medium, short=short, pattern=pattern, evidence=evidence)
+
+
+def _entry_quality(five, index, sign, target):
+    """Episode 173 measurements at the entry close. Never grade by outcome."""
+    signal = five["candle"][index]
+    entry = five["candle"][-1]
+    close = five["bars"][-1]["close"]
+    side = "high" if sign > 0 else "low"
+    # The most recent isolated point may already have broken. Older unbroken
+    # levels still matter. Never carry a line across a gap.
+    start = max(five["gaps"], default=0)
+    crossed = {event["source"] for row in five["candle"][start:] for event in row["breaks"]}
+    obstacle = min((p["price"] for p in five["isolated"] if p["kind"] == side
+                    and p["index"] >= start and p["index"] not in crossed
+                    and 0 < sign*(p["price"]-close) < sign*(target-close)),
+                   key=lambda price: abs(price-close), default=None)
+    body = entry["geometry"]["body_ratio"]
+    warnings = []
+    if body <= .5:
+        warnings.append("Entry body at most half the range")
+    if signal.get("overlap") == 1:
+        warnings.append("Signal fully overlapped by previous two ranges")
+    if obstacle is not None:
+        warnings.append("Unbroken level before T1")
+    return dict(body=body, signal_body=signal["geometry"]["body_ratio"],
+                obstacle=obstacle, warnings=warnings)
+
+
 def inspect_setup(five, thirty):
     """Select a provisional parent and isolate its own correction on the lower chart."""
     result = {"status": "watch", "bias": None}
@@ -118,8 +200,8 @@ def inspect_setup(five, thirty):
     correction["turns"] = sum(pivot < p["index"] <= deepest and p["kind"] == other
                               for p in five["short"])
     defence = correction["defence"]
-    correction["defence_crossed"] = defence is not None and any(
-        (b[side] - defence)*sign > 0 for b in bars[deepest+1:])
+    correction["ending"] = _ending(five, pivot, deepest, sign, defence)
+    correction["defence_crossed"] = correction["ending"]["medium"].get("first") is not None
     result["correction"] = correction
     if parent["defence"] is not None and sign*(price - parent["defence"]) < 0:
         return finish("Parent medium defence crossed. Break validity unresolved.", "reassess")
@@ -150,7 +232,25 @@ def inspect_setup(five, thirty):
     result["plan"] = dict(reference=close, stop=stop, t1=tip["price"], t2=price+sign*span,
                           reward_risk=(tip["price"]-close)/(close-stop))
     result["screen"] = screen(parent, correction)
+    result["quality"] = _entry_quality(five, index, sign, tip["price"])
+    result["review_focus"] = review_focus(result)
     return finish("Trigger observed. Check the two moves and entry quality.", "review")
+
+
+def review_focus(setup):
+    """Route the next question without substituting evidence for the reviewer."""
+    if not meets_parent_checks(setup):
+        return "Check parent"
+    correction = setup["correction"]
+    if correction["estimate"] <= 0 or correction["estimate"] >= 8:
+        return "Reassess correction"
+    if setup["parent"]["estimate"] < 8 or correction["estimate"] >= 5:
+        ending = correction["ending"]
+        if not ending["pattern"] and ending["medium"]["state"] != "held":
+            return "Await end evidence"
+    if setup["quality"]["warnings"]:
+        return "Check entry quality"
+    return "Review phase, scale and signal"
 
 
 def meets_parent_checks(setup):
