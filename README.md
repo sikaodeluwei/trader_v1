@@ -50,6 +50,38 @@ For MES use `--csv private-data/mes.csv` in both commands. **Next trigger** jump
 
 The directory holds each close in `decisions.jsonl`, tracked cases in `study.json` and `parent-checks.json`, and totals in `summary.json`. Optional local `assessments.json` chart notes can accompany the same dataset. Private files include prices. Keep them outside Git.
 
+## Compare offline AI reviews
+
+When the attached study has matching AI notes, select **Only triggers with AI review** and **Next trigger**. Assess the chart yourself before opening **Reveal AI review**. Your latest saved assessment appears alongside the note. A new close hides the note again. The review covers the correction and entry separately. It cannot fill in the form, change prices, authorize a trade or affect historical results. The website calls no model service.
+
+To prepare a new batch with the same source and study directory, use an unused private output path.
+
+```powershell
+python -m trading.ai_review --mnq-history "private-data/MNQ 09-26.Last.txt" --study "$study" --out "$study/questions.jsonl"
+```
+
+Each line contains one unresolved trigger, the two charts up to that close, the rule evidence, the question and allowed labels. Keep these private. Give the reviewer one case at a time without study results. Save responses separately in `ai-reviews.json` in the study directory and restart the website. Use the dataset ID from `summary.json` and the cursor and evidence key from each question. For example
+
+```json
+{
+  "dataset": "<dataset ID>",
+  "reviewer": "<model name>",
+  "disclosure": "<what the reviewer saw, including prior exposure to outcomes>",
+  "reviews": [
+    {
+      "cursor": 1,
+      "key": "<evidence key>",
+      "correction_end": "unclear",
+      "entry_quality": "mixed",
+      "reason": "The rebound stalled beneath a prior high.",
+      "uncertainty": "There is no close through the correction defence yet."
+    }
+  ]
+}
+```
+
+The key checks that the chart evidence still matches. It cannot verify authorship or prove the review was blind. Use fresh examples for any accuracy evaluation.
+
 ## Optional read-only MES monitor
 
 Use only a NinjaTrader 8 chart whose data agreement permits personal local analysis. The [simulator trial](https://ninjatrader.com/trading-platform/trading-simulator/) is time-limited. The monitor cannot grant data access, start a trial, verify the subscription or place trades.

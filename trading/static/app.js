@@ -532,7 +532,25 @@ function strategyReading() {
   const saved=journal.reviews.find(r=>r.dataset===data.dataset && r.layer==="strategy" && r.observed_at===data.as_of);
   $("decision").hidden=!saved;
   if(saved) $("decision").textContent=saved.issue+" · "+JSON.parse(saved.detected).explanation;
+  $("aiFilter").hidden=!data.has_ai_reviews;
+  const note=data.ai_review;
+  $("aiPanel").hidden=!note;
+  $("aiPanel").open=false;
+  $("aiNote").replaceChildren();
+  $("aiDisclosure").textContent="";
+  if(note) {
+    record($("aiNote"),"Correction · "+note.correction_end,["Entry quality · "+note.entry_quality,
+      note.reason,"Uncertainty · "+note.uncertainty]);
+    if(saved) {
+      const answers=JSON.parse(saved.detected).answers;
+      record($("aiNote"),"Your assessment",["End · "+(answers.correction_end || "Unclear"),
+        "Location · "+(answers.location || "Unclear"),saved.reason]);
+    }
+    $("aiDisclosure").textContent=note.reviewer+" · "+note.disclosure;
+  }
 }
+
+$("aiPanel").ontoggle=()=>{if($("aiPanel").open) pause();};
 
 $("assessSetup").onclick=()=>run(async()=>{
   pause();
@@ -620,9 +638,11 @@ async function showReport() {
 }
 $("studyReport").onclick=()=>run(showReport);
 $("onlyParent").onchange=strategyReading;
+$("onlyAi").onchange=strategyReading;
 $("nextTrigger").onclick=()=>run(async()=>{
   pause();
-  const next=await request("/next-trigger?cursor="+data.cursor+($("onlyParent").checked?"&parent=1":""));
+  const next=await request("/next-trigger?cursor="+data.cursor+
+    ($("onlyParent").checked?"&parent=1":"")+($("onlyAi").checked?"&ai=1":""));
   if(next==null) {
     $("nextTrigger").disabled=true;
     $("nextTrigger").textContent="No further triggers";
@@ -858,8 +878,10 @@ $("play").onclick=()=>{
 };
 window.addEventListener("resize",draw);
 run(async()=>{
-  const cursor=Number(new URLSearchParams(location.search).get("cursor"));
+  const params=new URLSearchParams(location.search);
+  const cursor=Number(params.get("cursor"));
   await load();
+  $("onlyAi").checked=!!data?.has_ai_reviews && params.get("ai")==="1";
   if(data && !monitorTimer && Number.isInteger(cursor) && cursor!==data.cursor &&
      cursor>=Number($("seek").min) && cursor<=data.total)
     await load(cursor);

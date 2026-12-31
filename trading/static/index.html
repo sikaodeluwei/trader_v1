@@ -90,8 +90,14 @@
         <p id="levels" hidden></p>
         <button id="assessSetup" class="primary" hidden>Assess setup</button>
         <p id="decision" role="status" hidden></p>
+        <details id="aiPanel" hidden>
+          <summary>Reveal AI review</summary>
+          <div id="aiNote"></div>
+          <p id="aiDisclosure"></p>
+        </details>
         <button id="nextTrigger" hidden>Next trigger</button>
         <label id="parentFilter" hidden><input type="checkbox" id="onlyParent">Only parent score ≥5 with defence</label>
+        <label id="aiFilter" hidden><input type="checkbox" id="onlyAi">Only triggers with AI review</label>
         <button id="studyReport" hidden>Study · reveals later outcomes</button>
       </article>
       <article class="panel">

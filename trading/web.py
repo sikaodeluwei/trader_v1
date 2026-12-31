@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from trading.ai_review import load_reviews, matching_review
 from trading.analysis.replay import Replay, example_bars
 from trading.analysis.swing_review import defence_study
 from trading.data.ninjatrader import NinjaChart, mnq_history
@@ -54,6 +55,7 @@ def _report(replay, directory):
 
 def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None):
     report = _report(replay, study) if study else None
+    ai_reviews = load_reviews(study, replay.dataset) if study else {}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, body, status=200, mime="application/json"):
@@ -94,8 +96,15 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
                 except ValueError:
                     return self.respond({"error": "Expected a replay cursor."}, 400)
                 filtered = params.get("parent") == ["1"]
-                return self.respond(next((r["cursor"] for r in report["triggers"]
-                                          if r["cursor"] > cursor and (not filtered or r["eligible"])), None))
+                with_ai = params.get("ai") == ["1"]
+                for row in report["triggers"]:
+                    i = row["cursor"]
+                    if i <= cursor or (filtered and not row["eligible"]):
+                        continue
+                    if with_ai and (i not in ai_reviews or not matching_review(replay.snapshot(i), ai_reviews)):
+                        continue
+                    return self.respond(i)
+                return self.respond(None)
             if url.path == "/snapshot":
                 if isinstance(replay, NinjaChart):
                     return self.respond(replay.latest(datetime.now(timezone.utc)))
@@ -105,6 +114,8 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
                     selection = json.loads(params["study"][0]) if "study" in params else None
                     snapshot = _with_study(replay.snapshot(cursor), selection)
                     snapshot["history_available"] = report is not None
+                    snapshot["has_ai_reviews"] = bool(ai_reviews)
+                    snapshot["ai_review"] = matching_review(snapshot, ai_reviews)
                     return self.respond(snapshot)
                 except ValueError as error:
                     return self.respond({"error": str(error)}, 400)
