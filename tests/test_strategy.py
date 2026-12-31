@@ -293,14 +293,15 @@ def test_scan_matches_replay_after_gap_and_reports_only_matching_dataset(tmp_pat
     folder = tmp_path / "study"
     summary = run(replay, folder)
     report = _report(replay, folder)
-    assert len(report["triggers"]) == summary["decisions"]["review"] == 2
-    assert sum(summary["provisional"].values()) == 2
+    assert [r["cursor"] for r in report["triggers"]] == [109, 111, 141]
+    assert summary["decisions"]["review"] == 3
+    assert sum(summary["provisional"].values()) == 3
     assert summary["workflow"]["tracked"] == 0 and summary["workflow"]["gross_points"] is None
     assert json.loads((folder/"strategy.json").read_text()) == []
-    assert sum(summary["endings"].values()) == 2
-    assert sum(summary["review_focus"].values()) == 2
-    assert summary["defences"] == {"inside selection": 2}
-    assert summary["run_checks"] == {"pass": 1, "fail": 1}
+    assert sum(summary["endings"].values()) == 3
+    assert sum(summary["review_focus"].values()) == 3
+    assert summary["defences"] == {"inside selection": 3}
+    assert summary["run_checks"] == {"pass": 1, "fail": 2}
     assert [case["cursor"] for case in report["screened"]] == [141]
     assert summary["parent_checks"]["tracked"] == 1
     assert summary["parent_checks"]["resolved"] == 0

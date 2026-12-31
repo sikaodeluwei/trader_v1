@@ -63,6 +63,18 @@ Use `python -m trading.ai_review --csv private-data/mes.csv --study "$study" --w
 
 Pass `--judgments` and that file to a fresh history run. The website displays matching judgments and the unassisted reason. Only verified matches for the exact dataset, close and automatic move can affect the reviewed reading. The reviewer cannot set prices, grades, protection or size. For a reviewed MES batch simulation, also supply `--protection` with either `"Signal wick"` or `"Parent defence"` and `--max-points` with your planned per-unit limit. Batch results remain in the study directory. MNQ stays review-only.
 
+### Compare parent history across sessions
+
+Both instructor examples span trading days. The default replay resets at every gap. An optional `--closures` JSON file lets the 30m chart keep its history over listed breaks. Each row contains two timezone-aware timestamps for the first absent bar and the reopening bar. For example, the following interval matches one break in the local MNQ export.
+
+```json
+[["2026-06-22T21:00:00+00:00", "2026-06-22T22:00:00+00:00"]]
+```
+
+Check the market hours and timestamps for your specific export. Supply the same file to `trading.history`, `trading.web` and `trading.ai_review`. Use a fresh study directory. The closure list changes the dataset identity. Blue dashed lines identify listed closures on 30m. Other gaps still reset the parent. The turning wick must be in the current execution session. The 5m chart and fill simulation still stop across all gaps. No prices are interpolated.
+
+See the [recording comparison](docs/course-review/strategy-278-279.md#chart-comparison-against-the-recordings) for the turn patterns and the limits of the evidence.
+
 ## Define the parent move
 
 Automatic mode follows the uninterrupted directional swings on 30m and anchors the move at its price extremes. Zoom and the number of candles on screen have no effect on the strategy. Choose **Define trend** to mark a different interval. Click its first and last completed 30m candles, then switch to 5m to inspect the opposing move. The lower wick comes first in a rise, the upper wick first in a decline. If both extremes occur on one candle the interval is ambiguous.

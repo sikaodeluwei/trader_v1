@@ -36,8 +36,11 @@ def review_cases(frame):
             continue
         first = min((e["signal"] for e in entries), default=i)
         source = frame["candle"][first]
+        start = min((s["index"]-2 for s in source.get("signals", ())
+                     if s.get("pattern") == "three-bar turn" and s["direction"] == direction),
+                    default=first-1)
         evidence = dict(signals=signals, entries=entries,
-                        bars=frame["bars"][first-1:i+1], geometry=candle["geometry"],
+                        bars=frame["bars"][start:i+1], geometry=candle["geometry"],
                         overlap=source.get("overlap"), levels=source["prior_levels"])
         if first != i:
             evidence["prior_signals"] = source["signals"]

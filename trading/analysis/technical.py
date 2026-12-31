@@ -133,11 +133,15 @@ def _entry(signal, row, current, prior, *, same_bar=False):
         status = "wrong_body"
     else:
         status = "close_beyond" if close else "wick_only"
-    return dict(signal=signal["index"], direction=signal["direction"], trigger=trigger,
+    test = dict(signal=signal["index"], direction=signal["direction"], trigger=trigger,
                 same_bar=same_bar, status=status, crossed=crossed, closed_beyond=close)
+    if (signal.get("pattern") == "three-bar turn" and not same_bar
+            or signal.get("pattern") == "outside close" and same_bar):
+        test.update(pattern=signal["pattern"], extreme=signal["extreme"])
+    return test
 
 
-def _signals(readings, row, prior, current):
+def _signals(readings, row, prior, current, left):
     # Keep rejection geometry separate from a discretionary pin-bar label.
     # An outside bar can reject both edges. Preserve conflicting readings.
     signals = []
@@ -146,14 +150,36 @@ def _signals(readings, row, prior, current):
         ("bearish", row["high_break"] and current.close < prior.high),
     ):
         engulf = row.get("engulf") == direction
-        if rejected or engulf:
-            signals.append(dict(index=row["index"], direction=direction,
-                                rejection=rejected, engulf=engulf))
+        # Episode 279: an outside close can follow a tiny same-colour body.
+        # Keep this distinct from the opposite-body engulf definition.
+        up = direction == "bullish"
+        outside = (row["high_break"] and row["low_break"] and row["side"] == direction
+                   and row["close_above" if up else "close_below"])
+        # Episode 278: the third bar completes a three-bar turn. Only the
+        # following candle can test it. The middle wick protects the pattern.
+        turn = False
+        if left is not None and row["side"] == direction:
+            midpoint = (left.open + left.close) / 2
+            if up:
+                turn = (left.close < left.open and prior.low < min(left.low, current.low)
+                        and prior.high < min(left.high, current.high)
+                        and current.close > max(prior.high, midpoint))
+            else:
+                turn = (left.close > left.open and prior.high > max(left.high, current.high)
+                        and prior.low > max(left.low, current.low)
+                        and current.close < min(prior.low, midpoint))
+        if rejected or engulf or turn or outside:
+            signal = dict(index=row["index"], direction=direction, rejection=rejected, engulf=engulf)
+            if turn:
+                signal.update(pattern="three-bar turn", extreme=row["index"]-1)
+            elif outside:
+                signal.update(pattern="outside close", extreme=row["index"])
+            signals.append(signal)
     if signals:
         row["signals"] = signals
     entries = [_entry(s, row, current, prior) for s in readings[-1].get("signals", ())]
     for s in signals:
-        if s["engulf"] and row["same_bar_break"]:
+        if s.get("pattern") == "outside close" or (s["engulf"] and row["same_bar_break"]):
             entries.append(_entry(s, row, current, prior, same_bar=True))
     if entries:
         row["entries"] = entries
@@ -220,7 +246,7 @@ def candle_evidence(analysis: OfflineMarketAnalysis):
             if up or down:
                 row["engulf"] = "bullish" if up else "bearish"
                 row["same_bar_break"] = row["high_break" if up else "low_break"]
-            _signals(readings, row, prior, current)
+            _signals(readings, row, prior, current, bars[i-2].candle if i >= 2 else None)
             if "engulf" in readings[-1]:
                 bullish = readings[-1]["engulf"] == "bullish"
                 row["after_engulf"] = dict(

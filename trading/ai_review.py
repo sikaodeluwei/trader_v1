@@ -5,7 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from trading.analysis.replay import Replay
+from trading.analysis.replay import Replay, load_closures
 from trading.data.ninjatrader import mnq_history
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
 from trading.workflow import QUESTIONS, evaluate
@@ -171,12 +171,14 @@ if __name__ == "__main__":
     source.add_argument("--mnq-history", type=Path)
     source.add_argument("--csv", type=Path)
     parser.add_argument("--study", type=Path, required=True)
+    parser.add_argument("--closures", type=Path)
     parser.add_argument("--workflow", action="store_true", help="Export reached judgment questions")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.mnq_history:
-        replay = Replay(mnq_history(args.mnq_history), instrument="MNQ", synthetic=False)
+        replay = Replay(mnq_history(args.mnq_history), instrument="MNQ", synthetic=False,
+                        closures=load_closures(args.closures))
     else:
         replay = Replay(load_ohlc_market_window(args.csv, instrument="MES", timeframe="5m").candles,
-                        synthetic=False)
+                        synthetic=False, closures=load_closures(args.closures))
     print(export(replay, args.study, args.out, workflow=args.workflow), "review packets written")

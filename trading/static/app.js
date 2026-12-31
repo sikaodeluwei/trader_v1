@@ -111,14 +111,14 @@ function evidence(f,i) {
   if(facts.length) add(facts.join(" · "));
   if($("signals").checked) {
     for(const s of c.signals??[]) {
-      const shapes=[s.engulf?"body engulf":"",s.rejection?"rejected prior extreme":""].filter(Boolean);
+      const shapes=[s.pattern,s.engulf?"body engulf":"",s.rejection?"rejected prior extreme":""].filter(Boolean);
       add("Signal candidate · "+s.direction+" "+shapes.join(" + "),"trace");
     }
     const outcome={close_beyond:"aligned close beyond · review strength and location",
       wick_only:"wick only · effectiveness unclear",wrong_body:"failed direction test",
       delayed:"inside bar or doji · delayed, no immediate confirmation",no_break:"failed to cross"};
     for(const e of c.entries??[]) {
-      add((e.same_bar?"Same-bar engulf":"Next bar after "+f.bars[e.signal].time.slice(11,16))+
+      add((e.same_bar?"Same bar · "+(e.pattern || "body engulf"):"Next bar after "+f.bars[e.signal].time.slice(11,16))+
         " · "+e.direction+" test of "+price(e.trigger)+" · "+outcome[e.status],"trace");
     }
   }
@@ -343,6 +343,8 @@ function chart(svg, f, mini=false) {
   });
   if(averages) html+=plotLines(f,start,x,y,averageColors);
   const gaps=f.gaps.filter(i=>i>start);
+  for(const i of f.closures??[]) if(i>start)
+    line(x(i)-dx/2,top,x(i)-dx/2,bottom,"#52829a","2 5");
   for(const i of gaps) line(x(i)-dx/2,top,x(i)-dx/2,bottom,"#b97a11","3 4");
   for(const key of mini?["short"]:layers.filter(l=>l.checked).map(l=>l.value)) {
     const points=f[key].filter(p=>p.index>=start), c=colors[key];
@@ -560,7 +562,9 @@ function describeDecision(box,w) {
     if(m.counter_move) lines.push(m.counter_move.label+" · "+(m.counter_move.time?stamp(m.counter_move.time):"waiting"));
     else {
       lines.push(pct(move.depth)+" retraced · "+move.turns+" confirmed turns · "+move.ending.evidence);
-      lines.push(m.signal?m.signal.outcome.replaceAll("_"," ")+" · trigger "+price(m.signal.trigger):
+      if(w.price_turn) lines.push("Review "+w.price_turn.pattern+" · "+w.price_turn.location+" · "+
+        stamp(w.price_turn.time)+". This does not establish a defence break.");
+      lines.push(m.signal?(m.signal.pattern?m.signal.pattern+" · ":"")+m.signal.outcome.replaceAll("_"," ")+" · trigger "+price(m.signal.trigger):
         w.stage==="5m correction"?"Signal not tested":"No qualifying test");
     }
     record(box,chart+(chart==="30m"?" parent":" correction"),lines);
@@ -589,8 +593,10 @@ function strategyReading() {
   const s=data.strategy;
   parentEvidence(s,data.parent_audit);
   const w=activeDecision();
-  $("route").textContent=w.bias+" · "+w.status;
+  $("route").textContent=w.bias===w.status?w.status:w.bias+" · "+w.status;
   $("why").textContent=(data.assisted && !savedReading()?"With offline judgment · ":"")+w.stage+" · "+w.reason;
+  if(data.thirty.closures?.length) $("why").textContent+=" Listed 30m closures so far · "+data.thirty.closures.length+
+    ". 5m resets at each break.";
   describeDecision($("steps"),w);
   $("parentNote").hidden=!data.assisted;
   $("parentNote").open=false;
@@ -626,7 +632,8 @@ function strategyReading() {
     }
   }
   $("levels").hidden=!p;
-  if(p) $("levels").textContent=(s.test.same_bar?"Same":"Next")+" bar · trigger "+price(s.test.trigger)+
+  if(p) $("levels").textContent=(s.test.pattern?s.test.pattern+" · ":"")+
+    (s.test.same_bar?"Same":"Next")+" bar · trigger "+price(s.test.trigger)+
     " · stop "+price(p.stop)+" · T1 "+price(p.t1)+" ("+price(p.reward_risk)+"R at close) · projected T2 "+price(p.t2);
   $("assessSetup").hidden=!w.questions.length || !!monitorTimer;
   $("nextReview").hidden=!data.history_available;

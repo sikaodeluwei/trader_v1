@@ -223,6 +223,30 @@ def parent_audit(frame, setup):
                 passes_recent=meets_parent_checks({"parent": recent or parent}))
 
 
+def _turn_at_extreme(five, pivot, deepest, sign):
+    """A fresh price turn, or a retest of the correction wick after a pullback."""
+    bars = five["bars"]
+    direction = "bullish" if sign > 0 else "bearish"
+    side = "low" if sign > 0 else "high"
+    for test in five["candle"][-1].get("entries", ()):
+        if (test.get("pattern") is None or test["direction"] != direction
+                or test["status"] != "close_beyond"):
+            continue
+        extreme = test["extreme"]
+        if extreme <= pivot or extreme < deepest:
+            continue
+        if extreme == deepest:
+            return test, "at extreme"
+        # For a second top/bottom the new wick must reach the old wick
+        # area, with at least one bar completely clear of it in between.
+        old = bars[deepest]
+        edge = (min if sign > 0 else max)(old["open"], old["close"])
+        if (sign*(bars[extreme][side]-edge) <= 0 and
+                any(sign*(b[side]-edge) > 0 for b in bars[deepest+1:extreme])):
+            return test, "wick retest"
+    return None, None
+
+
 def inspect_setup(five, thirty, selection=None, *, through="trigger", failed_break=False):
     """Measure only the requested stage. A full raw scan is for feature review."""
     result = {"status": "watch", "bias": None}
@@ -246,12 +270,15 @@ def inspect_setup(five, thirty, selection=None, *, through="trigger", failed_bre
         return finish("Parent pivots do not define a directional move.")
     parent = _move(thirty, start, end, sign)
     bars = five["bars"]
-    # A partial new session must not borrow the previous session's parent.
-    if parent["start"] < bars[max(five["gaps"], default=0)]["time"]:
+    # A reviewed closure can preserve the parent origin. Its turning wick
+    # and the entire execution sequence must still be in this session.
+    boundary = parent["end"] if thirty.get("closures") else parent["start"]
+    if boundary < bars[max(five["gaps"], default=0)]["time"]:
         if selection is not None:
             raise ValueError("The selected trend precedes a gap in the 5m history.")
         return finish("A data gap separates the two charts.")
-    end_time = (datetime.fromisoformat(parent["end"]) + timedelta(minutes=30)).isoformat()
+    minutes = 60 if thirty.get("timeframe") == "1h" else 30
+    end_time = (datetime.fromisoformat(parent["end"]) + timedelta(minutes=minutes)).isoformat()
     pivot = next((i for i in range(len(bars)-1, -1, -1)
                   if parent["end"] <= bars[i]["time"] < end_time
                   and bars[i][side] == tip), None)
@@ -295,6 +322,10 @@ def inspect_setup(five, thirty, selection=None, *, through="trigger", failed_bre
         return finish("Parent medium defence crossed. Break validity unresolved.", "reassess")
     if parent["boxed"]:
         return finish("Parent remains inside a range candidate.", "reassess")
+    turn, location = _turn_at_extreme(five, pivot, deepest, sign)
+    if turn:
+        correction["price_turn"] = dict(pattern=turn["pattern"], location=location,
+                                         time=bars[turn["extreme"]]["time"])
     if through == "correction":
         return finish("Correction measured.")
     direction = "bullish" if up else "bearish"
@@ -303,21 +334,23 @@ def inspect_setup(five, thirty, selection=None, *, through="trigger", failed_bre
     if not entries:
         return finish("Waiting for a signal test in the parent direction.")
     # Prefer a completed next-bar test if both it and a new engulf qualify.
-    entry = next((e for e in entries if e["status"] == "close_beyond"), entries[0])
+    entry = turn or next((e for e in entries if e["status"] == "close_beyond"), entries[0])
     index = entry["signal"]
     result["test"] = dict(time=bars[index]["time"], same_bar=entry["same_bar"],
                           trigger=entry["trigger"], outcome=entry["status"],
                           overlap=five["candle"][index].get("overlap"))
+    if entry.get("pattern"):
+        result["test"]["pattern"] = entry["pattern"]
     if entry["status"] != "close_beyond":
         return finish("No aligned close beyond the trigger.")
     if deepest > index:
         return finish("A new correction extreme followed the signal. Intrabar order unknown.",
                       "reassess")
-    stop = bars[index][other]
+    stop = bars[entry.get("extreme", index)][other]
     close = bars[-1]["close"]
     if sign*(close - stop) <= 0 or sign*(tip - close) <= 0:
         return finish("No room between the signal stop and T1.")
-    if not entry["same_bar"] and sign*(bars[-1][other] - stop) < 0:
+    if not entry["same_bar"] and sign*(bars[-1][other] - bars[index][other]) < 0:
         return finish("Both signal boundaries crossed on the entry bar.", "reassess")
     result["plan"] = dict(reference=close, stop=stop, t1=tip, t2=price+sign*span,
                           reward_risk=(tip-close)/(close-stop))
@@ -337,6 +370,8 @@ def review_focus(setup):
     if setup["parent"]["estimate"] < 8 or correction["estimate"] >= 5:
         ending = correction["ending"]
         if not ending["pattern"] and ending["medium"]["state"] != "held":
+            if setup["parent"]["estimate"] >= 8 and correction.get("price_turn"):
+                return "Review price turn"
             return "Await end evidence"
     if setup["quality"]["warnings"]:
         return "Check entry quality"

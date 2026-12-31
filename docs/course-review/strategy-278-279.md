@@ -42,6 +42,47 @@ The diagram does not say how to handle every mixed pairing. Its “weak” wordi
 | 16:27–18:33 | The student describes a different management preference, then proposes a 0.62 retracement entry. | Preserve speaker attribution. This is a separate approach in the example. |
 | 21:41–25:54 | They distinguish the two entries and their outcomes, revisit the larger scale and explicitly contrast the instructor's signal bar (金K) with the 0.62 entry. | Compare decision quality using the chart available at that moment. The participant's result does not change the instructor's rules. |
 
+## Chart comparison against the recordings
+
+These are **calibration examples**. The test uses short candle sequences transcribed from the FXCM XAUUSD videos. The price headers are readable for both bars of the 279 example. Some intermediate wicks and bodies in 278 are approximate chart readings. The full time series was unavailable. That limits the comparison to the visible decision sequence and local signal recognition. It cannot independently verify the full trend, scores, MACD values, execution or returns.
+
+| Recording and time | Visible decision | Check against the software |
+|---|---|---|
+| 278 · 11:13–14:12 | The hourly decline is strong, around 8–10. Equal scale is accepted. A first high opens the 15m inspection. | The US index application uses 30m and 5m. Preserve the choice of chart in the source example. The marked consolidation defence at about 5047.09 differs from a mechanical medium-pivot choice. |
+| 278 · 15:14–16:45 | The rebound is weaker. The instructor marks a defence near 4591.56 and waits for a signal. | No entry follows from the correction alone. |
+| 278 · 16:50–17:18 | The instructor describes a five-to-six point correction and a possible first sell point, marking an evening star or strong top fractal. The next red candle closes at 4636.06. | The old detector missed this sequence. The new detector finds a three-bar turn and the following break. The correction defence remains intact. The chart's stop and target offsets cannot be derived exactly from this pattern. |
+| 278 · 18:40–20:10 | The short loses. The rebound gains strength. He waits and retains the larger bearish interpretation. | A loss cannot change the earlier grade or qualify another attempt. The strategy still needs fresh evidence. |
+| 278 · 20:20–21:15 | A possible double top precedes a second short. Divergence is discussed without a definite conclusion. The entry candle closes at 4693.75. | The old detector already found the directional break. The new detector also finds the second turn in the earlier high's wick area. A wick retest does not establish divergence or authorise a retry. |
+| 279 · 05:26–10:48 | The hourly chart is rejected for insufficient scale. On 30m, the panel describes a strong, non-late decline. The rising 5m correction is initially non-late and about six points. | An earlier rejection cannot be erased by a later change of chart. Scale choice and the precise grade remain judgments. |
+| 279 · 10:48–11:47 | The correction defence shifts to about 3331.26. An earlier short signal is already missed. | Wait for fresh evidence. The teacher's example uses discretionary structure. Preserve the agreed Chapter 2 hierarchy. |
+| 279 · 11:48–12:29 | An outside candle closes at 3341.46 below the prior low of 3342.21. They discuss a multi-candle engulf. | The prior body fell from 3343.34 to 3343.32. The opposite-body engulf detector correctly stayed off but the old engine missed the same-bar entry test. The new outside-close observation captures it. The exact number of engulfed candles remains unverified. |
+| 279 · 19:50–20:28 and 21:29–24:39 | They revisit a sweep, late phase and MACD. The student's 0.62 entry and partial management have separate outcomes. | The later explanation cannot be backdated to confirm the earlier signal. A one-unit T1 replay cannot reproduce the split. |
+
+### Definitions used for the comparison
+
+- A bearish three-bar turn starts with a rising body. The middle bar has a higher high and higher low than both neighbours. The third closes down below the middle low and the first body's midpoint. Only the next bar can test the third low as this pattern. Use the middle wick as the pattern extreme. A separate body engulf can still be measured independently.
+- A bearish outside close exceeds both prior extremes and finishes below the prior low with a falling body. It can qualify on that close regardless of the previous body's colour. Mirror both rules for longs.
+- A return to the earlier extreme's wick area requires an intervening candle completely clear of the area. The observation is evidence for review. The exact boundary, midpoint and stop convention are implementation choices. Reviewers must still judge the end, class, form, quality and location. A 5–7 correction never receives automatic confirmation from a pattern.
+
+The [recording checks](../../tests/test_course_examples.py) compare these local features. Against the same three short sequences, revision `3f02bc1` detected one entry test and the revised detector found all three. These cases guided the changes and cannot measure out-of-sample accuracy.
+
+### Parent history sensitivity on the local MNQ export
+
+The 6,240 five-minute bars yield 1,040 completed half-hours. For the comparison, 18 one-hour interruptions and three weekend breaks matched the regular close and reopen in the [CME Micro E-mini hours](https://www.cmegroup.com/articles/faqs/micro-e-mini-equity-index-futures-frequently-asked-questions.html). The July 3 early close was left unlisted. This assumes UTC minute-end timestamps, as in the importer. No missing candle was filled.
+
+| Measure | Reset at every gap | Preserve 30m over 21 listed closures |
+|---|---:|---:|
+| Half-hour closes with EMA55 | 0 | 932 |
+| Half-hour closes with EMA144 | 0 | 754 |
+| Directional parent readings with a matched MACD comparison | 0 | 78 |
+| Raw 5m triggers with the revised detector | 177 | 277 |
+| Closes needing parent judgment | 100 | 206 |
+| Distinct moves at those closes | 7 | 8 |
+
+The two scans use the same prices and pattern rules. The revised detector retains all 148 earlier raw triggers in the reset run. More detections do not establish higher accuracy.
+
+In a separate sensitivity check I supplied favourable phase and scale to all 206 parent reviews without saving those answers. Eleven reached correction judgment. Only two had raw triggers, both for the same signal at cursors 1200 and 1201. I reviewed those two separately. The signal was fully covered by the previous two ranges with an unbroken level before T1. The next bar had a body of about 25% of its range. I rejected both. The other 204 closes have no saved assessment in this comparison. It is not a completed backtest.
+
 ## What the foundations must provide
 
 [Episode 252](strategy-aids.md) explains three ways to choose a final defence. For U.S. indices the instructor favours the latest intermediate pivot opposite the move. Choose the parent or correction explicitly. A crossing alone leaves break validity unresolved.
@@ -66,7 +107,7 @@ The [Episode 173 examples](strategy-aids.md) separate signal shape, location and
 
 After the deepest correction wick, test two 5m levels separately. One is the medium defence. The other is the last opposing short pivot strictly inside the correction. A touch leaves the line intact. A wick through it, a close beyond and one or more subsequent closes holding outside are separate observations. The first three later closes remain visible. A close back on or inside the level interrupts a hold even if the price later recovers. This describes the price path relative to the level available at the replay cursor. A pivot may have become known after the first crossing.
 
-A [Chapter 9](chapter-9.md) short reversal pattern must match the correction extreme and parent direction. An internal break alone cannot supply it. When confirmation is required, the replay looks for a held medium break or a matching short reversal before shifting review to the entry. A reviewer still decides validity. None of these observations changes the earlier trigger-only study or opens a position.
+A [Chapter 9](chapter-9.md) short reversal pattern must match the correction extreme and parent direction. An internal break alone cannot supply it. For a 5–7 parent, confirmation requires a held medium break or a matching short reversal. A strong parent also permits review of the specific price turns below. The turn must be at the correction extreme or a retest of its wick area. The reviewer still decides validity. No observation opens a position.
 
 ## Replay implementation and assumptions
 
@@ -80,10 +121,10 @@ The [decision engine](../../trading/workflow.py) checks the 30m parent, 5m corre
 
 - **30m** uses the first strictly lower low in a rise or higher high in a decline on a completed candle after the tip. This is our implementation of 低1 or 高1. A 5m extension through the parent extreme or origin resets the pullback immediately. A wick through the medium defence or a close back inside requires a failed-break judgment. A close remaining outside requires reassessment. Neither automatically flips direction.
 - **5m** requires a smaller opposing correction and a confirmed medium defence. A parent estimated at 5–7 or a correction estimated at 5–7 needs both end evidence and confirmation of its validity. The aggressive route still needs a judgment that the correction is late or ending. A score at or below zero remains unclassified. The software uses estimated grades as conservative filters. These estimates need independent checks against marked examples.
-- **Entry** requires an aligned close through the trigger on a same-bar engulf or next-bar test. The reviewer judges shape, overlap, entry strength, location, correction form and signal class. The software presents both charts' open imbalances and nearest unbroken levels. It counts prior directional crossings, including failed attempts. A second high or low needs an earlier crossing. Deciding whether the attempts share a key area and distinguishing class one from class three still require judgment. The intermediate-parent route interprets “weak” as 5–7 because 1–4 is excluded. Mixed combinations stay unresolved.
+- **Entry** requires an aligned close through the trigger on a same-bar engulf, outside close or next-bar test. The reviewer judges shape, overlap, entry strength, location, correction form and signal class. The software presents both charts' open imbalances and nearest unbroken levels. It counts prior directional crossings, including failed attempts. A second high or low needs an earlier crossing. Deciding whether the attempts share a key area and distinguishing class one from class three still require judgment. The intermediate-parent route interprets “weak” as 5–7 because 1–4 is excluded. Mixed combinations stay unresolved.
 - **Risk** uses one unit or zero, an explicit limit in points and either the signal wick or parent defence. Risk is checked at the reference close and next open. The simulation uses T1 for the entire unit. T2 remains a projection. Sizing from account equity, cost estimates, a time exit, trailing and split exits remain outside this replay. The student's 0.62 variant is separate.
 - **Evidence** for offline judgments is bound to the instrument, selected parent, uninterrupted closed charts, dataset and cursor. Private judgments can supply subjective labels only. The strategy executes no external model or order requests. Chart review can be retrospective, so success on reviewed examples cannot establish independent recognition accuracy.
 
-The local MNQ audit of 6,240 closes found 148 technical triggers. Of these, 106 had weak parents and 31 lacked a parent defence. The other 11 stopped on phase, strength, counter-move or correction confirmation. Reviewing all 100 closes needing parent judgment across seven different moves advanced 37 closes to the correction. Eighteen corrections were ungraded, thirteen lacked end evidence, four lacked defence, one was strong and one was still developing. No strategy entries qualified. The offline review had prior exposure to aggregate outcomes. Neither this result nor the raw-trigger comparisons establish a win rate.
+The earlier local MNQ audit at revision `3f02bc1` of 6,240 closes found 148 technical triggers. Of these, 106 had weak parents and 31 lacked a parent defence. The other 11 stopped on phase, strength, counter-move or correction confirmation. Reviewing all 100 closes needing parent judgment across seven different moves advanced 37 closes to the correction. Eighteen corrections were ungraded, thirteen lacked end evidence, four lacked defence, one was strong and one was still developing. No strategy entries qualified. The offline review had prior exposure to aggregate outcomes. Neither this result nor the raw-trigger comparisons establish a win rate.
 
 The [historical study](../../trading/history.py) tracks one case at a time in each independent run. A setup is keyed by trend and the parent extreme's 30m bar. The reviewed route allows one fresh retry after a stopped strong/simple attempt if the new reading still qualifies as strong/simple. The diagnostic comparison approximates simple with one confirmed counter-turn. The study skips an open outside the stop–T1 interval. After entry a gap in price through a stop fills at the open, a target fills at T1, and a bar reaching both without a known first hit remains unresolved. Missing time ends observation without assuming an exit. Review outcomes, decision counts and gross points answer different questions. None measures feature accuracy against independently labelled charts or establishes profitability.

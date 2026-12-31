@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from trading.ai_review import assisted, load_reviews, matching_review, load_judgments
-from trading.analysis.replay import Replay, example_bars
+from trading.analysis.replay import Replay, example_bars, load_closures
 from trading.analysis.swing_review import defence_study
 from trading.data.ninjatrader import NinjaChart, mnq_history
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
@@ -178,13 +178,17 @@ def main():
     source.add_argument("--csv", type=Path, help="Local MES 5m CSV with timezone-aware bar start times")
     source.add_argument("--ninjatrader", metavar="MM-YY", help="Observe a dated MES chart, read-only")
     source.add_argument("--mnq-history", type=Path, help="Review a local MNQ Last minute export")
+    parser.add_argument("--closures", type=Path, help="Exact reviewed parent chart closures")
     parser.add_argument("--db", type=Path, default=Path.home() / ".trader-v1" / "journal.sqlite3")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--study", type=Path, help="Attach a matching trading.history directory")
     args = parser.parse_args()
     if args.mnq_history:
-        replay = Replay(mnq_history(args.mnq_history), synthetic=False, instrument="MNQ")
+        replay = Replay(mnq_history(args.mnq_history), synthetic=False, instrument="MNQ",
+                        closures=load_closures(args.closures))
     elif args.ninjatrader:
+        if args.closures:
+            parser.error("Closure lists apply only to replay files.")
         try:
             replay = NinjaChart(Path.home() / ".trader-v1", args.ninjatrader)
         except ValueError as error:
@@ -192,7 +196,7 @@ def main():
     else:
         bars = (load_ohlc_market_window(args.csv, instrument="MES", timeframe="5m").candles
                 if args.csv else example_bars())
-        replay = Replay(bars, synthetic=args.csv is None)
+        replay = Replay(bars, synthetic=args.csv is None, closures=load_closures(args.closures))
     with server(replay, Journal(args.db), args.port, args.study) as http:
         print(f"{replay.source} at http://127.0.0.1:{http.server_port}/", flush=True)
         http.serve_forever()

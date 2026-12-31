@@ -115,6 +115,12 @@ def evaluate(five, thirty, selection=None, answers=None, max_points=None):
     strong = p["estimate"] >= 8
     confirmation = not strong or c["estimate"] >= 5
     evidence = ending["medium"]["state"] == "held" or ending["pattern"]
+    # Episodes 278 and 279 show a potential class-one turn or outside
+    # reversal before the correction's medium defence is lost. Only the
+    # strong-parent route may submit this separate evidence for review.
+    if strong and c.get("price_turn"):
+        result["price_turn"] = c["price_turn"]
+        evidence = True
     result.update(confirmation_required=confirmation, end_evidence=ending["evidence"])
     if confirmation and not evidence:
         return stop("Await a held medium break or matching reversal.")

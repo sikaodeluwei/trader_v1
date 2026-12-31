@@ -8,7 +8,7 @@ from math import isfinite
 from pathlib import Path
 from shutil import copyfile
 
-from trading.analysis.replay import Replay, STEP
+from trading.analysis.replay import Replay, STEP, load_closures
 from trading.ai_review import assisted, load_judgments
 from trading.data.ninjatrader import mnq_history
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
@@ -17,24 +17,16 @@ from trading.workflow import QUESTIONS, evaluate
 
 
 def decisions(replay, reviews=None, *, protection=None, max_points=None):
-    """Recompute only the current uninterrupted sequence, never a future feature."""
-    bars = replay.bars
-    start = 0
-    for end in range(1, len(bars)+1):
-        if end < len(bars) and bars[end].timestamp - bars[end-1].timestamp == STEP:
-            continue
-        session = Replay(bars[start:end], synthetic=replay.source == "Synthetic",
-                         instrument=replay.instrument)
-        for i in range(1, end-start+1):
-            snapshot = session.snapshot(i)
-            note = assisted(snapshot, reviews or {}, start+i)
-            if note and protection and note["workflow"]["stage"] == "risk":
-                note["workflow"] = evaluate(snapshot["five"], snapshot["thirty"],
-                                            answers=dict(note["answers"], protection=protection),
-                                            max_points=max_points)
-            yield dict(cursor=start+i, as_of=snapshot["as_of"], parent_audit=snapshot["parent_audit"],
-                       workflow=snapshot["workflow"], assisted=note, **snapshot["strategy"])
-        start = end
+    """Evaluate the same closed parent and execution bars as the interactive replay."""
+    for snapshot in replay.scan():
+        i = snapshot["cursor"]
+        note = assisted(snapshot, reviews or {}, i)
+        if note and protection and note["workflow"]["stage"] == "risk":
+            note["workflow"] = evaluate(snapshot["five"], snapshot["thirty"],
+                                        answers=dict(note["answers"], protection=protection),
+                                        max_points=max_points)
+        yield dict(cursor=i, as_of=snapshot["as_of"], parent_audit=snapshot["parent_audit"],
+                   workflow=snapshot["workflow"], assisted=note, **snapshot["strategy"])
 
 
 def _observe(position, bar, cursor):
@@ -208,15 +200,17 @@ if __name__ == "__main__":
     source.add_argument("--mnq-history", type=Path)
     source.add_argument("--csv", type=Path, help="Five-minute MES history")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--closures", type=Path, help="Exact reviewed parent chart closures")
     parser.add_argument("--judgments", type=Path)
     parser.add_argument("--protection", choices=QUESTIONS["protection"])
     parser.add_argument("--max-points", type=float)
     args = parser.parse_args()
     if args.mnq_history:
-        replay = Replay(mnq_history(args.mnq_history), instrument="MNQ", synthetic=False)
+        replay = Replay(mnq_history(args.mnq_history), instrument="MNQ", synthetic=False,
+                        closures=load_closures(args.closures))
     else:
         replay = Replay(load_ohlc_market_window(args.csv, instrument="MES", timeframe="5m").candles,
-                        synthetic=False)
+                        synthetic=False, closures=load_closures(args.closures))
     out = args.out or Path.home()/".trader-v1"/"studies"/datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     print(out, flush=True)
     print(json.dumps(run(replay, out, args.judgments, protection=args.protection,
