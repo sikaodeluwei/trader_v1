@@ -87,6 +87,11 @@
         <small>Episodes 278–279 · Provisional</small>
         <p id="why"></p>
         <div id="moves"></div>
+        <details id="parentAudit" hidden>
+          <summary>Why this parent score?</summary>
+          <div id="parentEvidence"></div>
+          <button id="compareOrigin" hidden>Compare on 30m chart</button>
+        </details>
         <p id="levels" hidden></p>
         <button id="assessSetup" class="primary" hidden>Assess setup</button>
         <p id="decision" role="status" hidden></p>
@@ -166,6 +171,7 @@
   <div class="row status"><h2>Historical study</h2><button id="dismissReport">Close</button></div>
   <p id="totals"></p>
   <p id="verdicts"></p>
+  <p id="parentCounts"></p>
   <p id="endings"></p>
   <p id="warnings"></p>
   <p id="outcomes"></p>
@@ -175,6 +181,9 @@
     <option value="cases">All tracked outcomes</option>
     <option value="screened">Filtered outcomes</option>
     <option value="eligible">Parent checks passed</option>
+    <option value="missing">Missing parent defence</option>
+    <option value="earlier">Earlier defence in same run</option>
+    <option value="changed">Parent check changed</option>
     <option value="patterns">Reversal patterns</option>
     <option value="notes">Chart notes</option>
     <option value="triggers">All triggers</option>

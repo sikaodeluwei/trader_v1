@@ -3,11 +3,11 @@ from dataclasses import replace
 
 import pytest
 
-from trading.analysis.replay import Bar, Replay, STEP, example_bars
+from trading.analysis.replay import Bar, Replay, STEP, _frame, example_bars
 from trading.history import run, study
 from trading.journal import Journal
-from trading.strategy import (QUESTIONS, _break_reading, _ending, _entry_quality, assess,
-                              inspect_setup, provisional_answers, review_focus)
+from trading.strategy import (QUESTIONS, _break_reading, _ending, _entry_quality, _move, assess,
+                              inspect_setup, parent_audit, provisional_answers, review_focus)
 from trading.web import _report
 
 
@@ -31,6 +31,31 @@ def test_parent_turn_and_opposing_move_are_available_at_the_decision_close():
     assert s["plan"]["t2"] == bars[138].low + bars[131].high - min(b.low for b in bars[84:90])
     assert replay.snapshot(139)["strategy"].get("plan") is None
     assert replay.snapshot(152)["strategy"]["status"] == "reassess"
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_wider_origin_can_recover_a_confirmed_pivot_without_promoting_the_creator(sign):
+    start = example_bars()[0].timestamp
+    prices = [10, 7, 11, 5, 13, 8, 15, 10, 17, 11]
+
+    def compare():
+        bars = tuple(Bar(start + i*6*STEP, p, p+.25, p-.25, p)
+                     for i, p in enumerate(100 + sign*v for v in prices))
+        frame = _frame(bars, "30m", "MES")
+        selected = _move(frame, 5, 8, sign)
+        audit = parent_audit(frame, dict(bias="long" if sign == 1 else "short", parent=selected))
+        assert selected["defence"] is None
+        assert audit["wider"]["start"] == bars[3].timestamp.isoformat()
+        assert audit["wider"]["end"] == selected["end"]
+        return audit
+
+    original = compare()
+    assert original["status"] == "earlier in same run"
+    assert original["wider"]["defence"] == 100 + sign*4.75
+    prices[1] = 5  # Equal prior extreme blocks both strict promotion and further extension.
+    tied = compare()
+    assert tied["status"] == "no confirmed medium pivot"
+    assert tied["wider"]["defence"] is None
 
 
 def test_prior_ranges_allow_majority_large_bars_and_invalidations_cancel_setup():
@@ -130,6 +155,8 @@ def test_scan_matches_replay_after_gap_and_reports_only_matching_dataset(tmp_pat
     assert sum(summary["provisional"].values()) == 2
     assert sum(summary["endings"].values()) == 2
     assert sum(summary["review_focus"].values()) == 2
+    assert summary["defences"] == {"inside selection": 2}
+    assert summary["run_checks"] == {"pass": 1, "fail": 1}
     assert [case["cursor"] for case in report["screened"]] == [141]
     assert summary["parent_checks"]["tracked"] == 1
     assert summary["parent_checks"]["resolved"] == 0
@@ -137,6 +164,7 @@ def test_scan_matches_replay_after_gap_and_reports_only_matching_dataset(tmp_pat
         snapshot = replay.snapshot(case["cursor"])
         assert snapshot["strategy"]["plan"] == case["plan"]
         assert snapshot["strategy"]["parent"] == case["parent"]
+        assert snapshot["parent_audit"] == case["parent_audit"]
     with pytest.raises(ValueError, match="different replay"):
         _report(Replay(bars, synthetic=True), folder)
     with pytest.raises(FileExistsError):

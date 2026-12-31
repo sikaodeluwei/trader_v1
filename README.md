@@ -50,6 +50,12 @@ For MES use `--csv private-data/mes.csv` in both commands. **Next trigger** jump
 
 The directory holds each close in `decisions.jsonl`, tracked cases in `study.json` and `parent-checks.json`, and totals in `summary.json`. Optional local `assessments.json` chart notes can accompany the same dataset. Private files include prices. Keep them outside Git.
 
+### Investigate the parent selection
+
+Open **Why this parent score?** to see the Chapter 8 components, indicator availability and why a medium defence might be absent. **Compare on 30m chart** appears when an earlier origin belongs to the same sequence of higher highs and lows or lower highs and lows. Blue marks the selected move and amber marks its extension. An amber dashed line shows a defence recovered only by the wider selection. The alternative never replaces a saved decision, an AI review or the trading rules.
+
+New studies can filter for **Missing parent defence**, **Earlier defence in same run** and **Parent check changed**. The first shows triggers rejected at that step. The second also includes weak moves with a defence earlier in the trend. The third compares the score and defence checks together.
+
 ## Compare offline AI reviews
 
 When the attached study has matching AI notes, select **Only triggers with AI review** and **Next trigger**. Assess the chart yourself before opening **Reveal AI review**. Your latest saved assessment appears alongside the note. A new close hides the note again. The review covers the correction and entry separately. It cannot fill in the form, change prices, authorize a trade or affect historical results. The website calls no model service.

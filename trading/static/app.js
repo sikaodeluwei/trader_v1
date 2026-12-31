@@ -294,6 +294,15 @@ function chart(svg, f, mini=false) {
             const a=x(Math.max(start,from))-dx/2, b=x(to)+dx/2;
             html+='<rect x="'+a+'" y="'+top+'" width="'+(b-a)+'" height="'+(bottom-top)+
               '" fill="#2358dd" opacity=".07"><title>Selected '+(frame==="five"?"correction":"parent")+'</title></rect>';
+            const wider=frame==="thirty" && data.parent_audit?.wider;
+            if(wider) {
+              const origin=f.bars.findIndex(b=>b.time===wider.start);
+              const edge=x(Math.max(start,origin))-dx/2;
+              html+='<rect x="'+edge+'" y="'+top+'" width="'+(a-edge)+'" height="'+(bottom-top)+
+                '" fill="#d59519" opacity=".14"><title>Earlier part of directional run</title></rect>';
+              if(wider.defence!=null && m.defence==null && wider.defence>=low && wider.defence<=high)
+                line(edge,y(wider.defence),right,y(wider.defence),"#a06100","5 3");
+            }
             if(m.defence!=null && m.defence>=low && m.defence<=high)
               line(a,y(m.defence),right,y(m.defence),"#8b50c6","5 3");
           }
@@ -493,8 +502,43 @@ function breakText(name, reading) {
     path.length?"next closes "+path.join(", "):""].filter(Boolean).join(" · ");
 }
 
+function parentEvidence(s,audit) {
+  $("parentAudit").hidden=!audit;
+  const panel=$("parentEvidence");
+  panel.replaceChildren();
+  if(!audit) return;
+  const points=m=>{
+    const c=m.components;
+    return "Trend "+c.trend+" · imbalance "+c.imbalance+" · overlap "+c.overlap+" · background "+c.background;
+  };
+  const missing=[21,55,144].filter((period,i)=>s.parent.averages[i]==null);
+  const lines=[points(s.parent),audit.count+" short "+audit.kind+"s · defence "+audit.status,
+    audit.bars_at_tip+" completed 30m bars through the extreme"];
+  if(missing.length) lines.push("Insufficient history there for EMA "+missing.join(", "));
+  if(s.parent.dif==null) lines.push("DIF unavailable there");
+  if(s.parent.weaker==null) lines.push("No matching pair of completed MACD waves. Phase remains open.");
+  record(panel,"Four recent swings · "+s.parent.estimate+"/10",lines);
+  const m=audit.wider;
+  $("compareOrigin").hidden=!m;
+  if(m) {
+    record(panel,"Wider run · "+m.estimate+"/10",[
+      "From "+stamp(m.start)+" · same extreme",points(m),"Defence "+valueOfLine(m.defence),
+      audit.passes_with_run?"Meets both parent checks":"Does not meet both parent checks",
+      "Amber shows the extension. The original decision stays unchanged."]);
+  }
+}
+
+$("compareOrigin").onclick=()=>{
+  if(busy) return;
+  pause();
+  $("selectedMoves").checked=true;
+  $("thirty").click();
+  $("chart").scrollIntoView({block:"center"});
+};
+
 function strategyReading() {
   const s=data.strategy;
+  parentEvidence(s,data.parent_audit);
   $("route").textContent=[s.bias,s.status].filter(Boolean).join(" · ");
   $("why").textContent=s.screen || s.reason;
   $("moves").replaceChildren();
@@ -594,6 +638,9 @@ function listCases(report) {
   const outcomes=mode==="cases" || mode==="screened";
   const rows=outcomes?report[mode]:report.triggers.filter(r=>{
     if(mode==="eligible") return r.eligible;
+    if(mode==="missing") return r.screen==="Missing parent defence";
+    if(mode==="earlier") return r.parent_audit?.status==="earlier in same run";
+    if(mode==="changed") return r.parent_audit && r.parent_audit.passes_with_run!==r.eligible;
     if(mode==="patterns") return r.ending?.pattern;
     return mode==="triggers" || r.review?.note;
   });
@@ -601,14 +648,14 @@ function listCases(report) {
   for(const r of rows) {
     const box=document.createElement("div"), link=document.createElement("a");
     box.className="record";
-    link.href="/?cursor="+r.cursor;
+    link.href="/?cursor="+r.cursor+(["missing","earlier","changed"].includes(mode)?"&parent=1":"");
     link.textContent=stamp(r.as_of)+" · "+r.bias;
     box.append(link);
     const line=document.createElement("p");
     line.textContent=outcomes?[r.attempt,r.fill==null?"No fill":"Entry "+price(r.fill),
       r.outcome.replaceAll("_"," "),r.exit_price!=null?"Exit "+price(r.exit_price):"",
       r.points!=null?signed(r.points)+" pts":""].filter(Boolean).join(" · "):
-      [r.screen,r.ending?.evidence,r.focus,...(r.quality?.warnings || []),
+      [r.screen,r.parent_audit?.status,r.ending?.evidence,r.focus,...(r.quality?.warnings || []),
         r.review?.verdict || r.provisional,r.review?.note].filter(Boolean).join(" · ");
     box.append(line);
     $("caseList").append(box);
@@ -621,6 +668,12 @@ async function showReport() {
   const report=await request("/study"), s=report.summary;
   const counts=obj=>Object.entries(obj).map(([k,v])=>v+" "+k.replaceAll("_"," ")).join(" · ");
   $("totals").textContent=s.instrument+" · "+s.bars+" bars · "+counts(s.decisions);
+  const parentStats=rows=>rows.length+" triggers across "+new Set(rows.map(r=>r.setup)).size+" parent moves";
+  $("parentCounts").textContent=s.missing_defences?
+    "Missing parent defence · "+(counts(s.missing_defences)||"none")+
+    ". Four swings · "+parentStats(report.triggers.filter(r=>r.eligible))+
+    ". Wider run · "+parentStats(report.triggers.filter(r=>r.parent_audit?.passes_with_run))+
+    ". Parent MACD comparison available on "+report.triggers.filter(r=>r.macd_comparison).length+" triggers.":"";
   $("endings").textContent=s.endings?"Correction readings · "+counts(s.endings):"";
   $("warnings").textContent=s.warnings?"Entry flags can overlap · "+counts(s.warnings):"";
   const notes=report.triggers.filter(r=>r.review?.note);
@@ -880,6 +933,13 @@ window.addEventListener("resize",draw);
 run(async()=>{
   const params=new URLSearchParams(location.search);
   const cursor=Number(params.get("cursor"));
+  if(params.get("parent")==="1") {
+    frame="thirty";
+    $("five").classList.remove("active");
+    $("thirty").classList.add("active");
+    $("selectedMoves").checked=true;
+    $("parentAudit").open=true;
+  }
   await load();
   $("onlyAi").checked=!!data?.has_ai_reviews && params.get("ai")==="1";
   if(data && !monitorTimer && Number.isInteger(cursor) && cursor!==data.cursor &&

@@ -23,7 +23,8 @@ def decisions(replay):
                          instrument=replay.instrument)
         for i in range(1, end-start+1):
             snapshot = session.snapshot(i)
-            yield dict(cursor=start+i, as_of=snapshot["as_of"], **snapshot["strategy"])
+            yield dict(cursor=start+i, as_of=snapshot["as_of"], parent_audit=snapshot["parent_audit"],
+                       **snapshot["strategy"])
         start = end
 
 
@@ -112,12 +113,18 @@ def run(replay, directory):
     directory.mkdir(parents=True, exist_ok=False)
     counts, reasons, screens, provisional = Counter(), Counter(), Counter(), Counter()
     endings, warnings, focus = Counter(), Counter(), Counter()
+    defences, missing, run_checks = Counter(), Counter(), Counter()
     with (directory / "decisions.jsonl").open("w", encoding="utf8") as stream:
         def record(row):
             counts[row["status"]] += 1
             reasons[row["reason"]] += 1
             if "screen" in row:
                 screens[row["screen"]] += 1
+                audit = row["parent_audit"]
+                defences[audit["status"]] += 1
+                if row["screen"] == "Missing parent defence":
+                    missing[audit["status"]] += 1
+                run_checks["pass" if audit["passes_with_run"] else "fail"] += 1
                 endings[row["correction"]["ending"]["evidence"]] += 1
                 warnings.update(row["quality"]["warnings"])
                 focus[row["review_focus"]] += 1
@@ -135,6 +142,7 @@ def run(replay, directory):
                    through=(replay.bars[-1].timestamp+STEP).isoformat(),
                    bars=len(replay.bars), decisions=counts, reasons=reasons, screens=screens,
                    provisional=provisional, endings=endings, warnings=warnings, review_focus=focus,
+                   defences=defences, missing_defences=missing, run_checks=run_checks,
                    study="Unreviewed mechanical triggers, one unit, next open, signal stop, T1",
                    costs_included=False, parent_checks=_totals(screened), **_totals(history))
     for name, content in (("study", history), ("parent-checks", screened), ("summary", summary)):

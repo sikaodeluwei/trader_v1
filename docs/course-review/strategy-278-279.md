@@ -50,6 +50,14 @@ The diagram does not say how to handle every mixed pairing. Its “weak” wordi
 - For each leg, its origin, direction, phase, momentum, scale and defence. Separate the observation that a correction began from evidence of its end and any subsequent entry decision.
 - [Chapter 3](chapter-3.md) covers range scale. [Chapters 4](chapter-4.md) and [5](chapter-5.md) help interpret shapes in context. [Chapter 6](chapter-6.md) distinguishes pullbacks. [Chapter 7](chapter-7.md) separates crossing and follow-through. [Chapter 8](chapter-8.md) supplies momentum evidence. [Chapter 9](chapter-9.md) separates reversal structures from subsequent outcomes.
 
+## Parent origin and defence comparison
+
+Episode 278 at 01:34–02:34 asks which particular move is under discussion. The diagram at 02:22 gives candles and MACD as references. It does not specify a four-pivot origin. In 279 at 06:53–07:55 the participant identifies an extreme, lower highs and lows, then the high of a consolidation. That last choice illustrates method 2. [Episode 252](strategy-aids.md) at 04:09 and 05:15 instead illustrates the moving medium-pivot defence of method 1. Keep the U.S. index preference for method 1 and the agreed [Chapter 2](chapter-2.md) exceptions. A creator break in the example cannot promote a project pivot.
+
+The latest four short pivots supply a local direction. A new pivot can move the scoring origin forward even if the parent extreme is unchanged. The comparison walks backwards in the same uninterrupted sequence while each earlier high and low still supports the direction. A tie or contrary pivot ends the extension. The first low in a rise or high in a decline becomes the comparison origin. Recompute the score and defence through the same tip, retaining the full cleaned hierarchy and the original decision time. This is a sensitivity check, not an instructor-defined rule.
+
+Compare the number of distinct parent moves as well as trigger counts. A second trigger from the same move does not create another setup. A higher score after extending the move cannot by itself justify an earlier origin. Short histories can also leave fewer than three same-kind pivots, no qualifying medium swing or insufficient observations for an indicator. Missing evidence cannot establish an early phase.
+
 ## Correction end and entry review
 
 The [Episode 173 examples](strategy-aids.md) separate signal shape, location and entry strength. The replay measures the signal's coverage by the union of the two preceding ranges, the two body fractions and the closest unbroken isolated high or low between the entry close and T1. It checks older levels in the same uninterrupted sequence even if a newer one has broken. Full coverage, an entry body no larger than half its range, and an intervening level are review flags. These engineering choices neither impose an 80% cutoff nor classify a trade by its outcome.

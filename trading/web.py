@@ -45,10 +45,12 @@ def _report(replay, directory):
             raise ValueError("Assessments belong to a different replay.")
         reviews = {r["cursor"]: r for r in notes["reviews"]}
     with (directory / "decisions.jsonl").open(encoding="utf8") as stream:
-        triggers = [dict(cursor=r["cursor"], as_of=r["as_of"], bias=r["bias"],
+        triggers = [dict(cursor=r["cursor"], as_of=r["as_of"], bias=r["bias"], setup=r["setup"],
+                         macd_comparison=r["parent"]["weaker"] is not None,
                          screen=r["screen"], provisional=r["provisional"], eligible=meets_parent_checks(r),
                          focus=r.get("review_focus"), ending=r["correction"].get("ending"),
-                         quality=r.get("quality"), review=reviews.get(r["cursor"]))
+                         quality=r.get("quality"), parent_audit=r.get("parent_audit"),
+                         review=reviews.get(r["cursor"]))
                     for r in map(json.loads, stream) if r["status"] == "review"]
     return dict(summary=summary, cases=cases, screened=screened, triggers=triggers)
 

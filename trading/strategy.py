@@ -148,6 +148,46 @@ def _entry_quality(five, index, sign, target):
                 obstacle=obstacle, warnings=warnings)
 
 
+def parent_audit(frame, setup):
+    """Compare the four-pivot origin with the uninterrupted directional run.
+
+    Walk the existing short line backwards without restarting Chapter 2 pairing.
+    The alternative is evidence for review only. Keep the same tip and cursor.
+    """
+    parent = setup.get("parent")
+    if not parent:
+        return None
+    first = max(frame["gaps"], default=0)
+    points = [p for p in frame["short"] if p["index"] >= first]
+    sign = 1 if setup["bias"] == "long" else -1
+    kind = "low" if sign == 1 else "high"
+    tip = next(p["index"] for p in reversed(points) if p["kind"] != kind)
+    left = len(points) - 4
+    while left > 0:
+        prior, later = points[left-1], points[left+1]
+        if prior["kind"] != later["kind"] or sign*(later["price"] - prior["price"]) <= 0:
+            break
+        left -= 1
+    origin = next(p["index"] for p in points[left:] if p["kind"] == kind)
+    wider = None
+    if frame["bars"][origin]["time"] < parent["start"]:
+        wider = _move(frame, origin, tip, sign)
+    count = sum(p["kind"] == kind for p in points)
+    if parent["defence"] is not None:
+        status = "inside selection"
+    elif wider and wider["defence"] is not None:
+        status = "earlier in same run"
+    elif any(p["kind"] == kind and first <= p["index"] < origin for p in frame["medium"]):
+        status = "before directional run"
+    elif count < 3:
+        status = "too few same-kind swings"
+    else:
+        status = "no confirmed medium pivot"
+    return dict(status=status, kind=kind, count=count, wider=wider,
+                bars_at_tip=tip-first+1,
+                passes_with_run=meets_parent_checks({"parent": wider or parent}))
+
+
 def inspect_setup(five, thirty):
     """Select a provisional parent and isolate its own correction on the lower chart."""
     result = {"status": "watch", "bias": None}

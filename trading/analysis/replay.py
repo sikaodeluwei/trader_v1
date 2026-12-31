@@ -6,7 +6,7 @@ from math import sin
 from random import Random
 
 from trading.definitions.momentum import find_unfilled_zones
-from trading.strategy import inspect_setup
+from trading.strategy import inspect_setup, parent_audit
 from .models import ClosedCandleObservation as Bar, OfflineMarketWindow, StructuralLevel
 from .offline import analyze_market_window
 from .segments import select_canonical_vertices
@@ -129,7 +129,8 @@ class Replay:
             thirty["formations"] = []
             thirty["review"] = []
         five = _frame(prefix, "5m", self.instrument)
+        setup = inspect_setup(five, thirty)
         return dict(cursor=cursor, total=len(self.bars), dataset=self.dataset,
                     source=self.source, as_of=as_of.isoformat(),
                     instrument=self.instrument, five=five, thirty=thirty,
-                    strategy=inspect_setup(five, thirty))
+                    strategy=setup, parent_audit=parent_audit(thirty, setup))
