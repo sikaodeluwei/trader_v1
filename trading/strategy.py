@@ -5,11 +5,12 @@ from datetime import datetime, timedelta
 from itertools import groupby
 from statistics import mean, median
 
+from trading.analysis.leg import leg_macd
 from trading.definitions.momentum import Overlap, score_momentum
 
 
-def _move(frame, start, end, sign):
-    """Descriptive Chapter 8.7 estimate. The reviewer supplies the final grade."""
+def _move(frame, start, end, sign, *, explain=False):
+    """Chapter 8.7 estimate and optional evidence for the reached decision stage."""
     bars = frame["bars"]
     indices = range(start + 1, end + 1)
     sizes = [bars[i]["high"] - bars[i]["low"] for i in indices]
@@ -43,8 +44,9 @@ def _move(frame, start, end, sign):
     boxed = any(f["kind"] == "range" and f["start"] <= start and
                 all(f["lower"] <= b["low"] and b["high"] <= f["upper"]
                     for b in bars[start:end+1]) for f in frame["formations"])
+    pullbacks = sum(key for key, _ in groupby(counter))
     score = score_momentum(bars=len(indices), large_trend_bars=large, aligned_trend_bars=aligned,
-                           effective_pullbacks=sum(key for key, _ in groupby(counter)),
+                           effective_pullbacks=pullbacks,
                            complex_pullbacks=None, valid_unfilled=len(zones),
                            overlap=grade, in_range=boxed)
     high = sign == 1
@@ -58,12 +60,21 @@ def _move(frame, start, end, sign):
                    and start <= m["comparison"]["previous"]["price_bar"]
                    and m["comparison"]["current"]["price_bar"] <= end]
     last = frame["indicators"][end]
-    return dict(start=bars[start]["time"], end=bars[end]["time"], direction=direction,
+    move = dict(start=bars[start]["time"], end=bars[end]["time"], direction=direction,
                 bars=len(indices), estimate=score.total, components=asdict(score),
                 fvg=len(zones), overlap=overlap, boxed=boxed, typical_range=typical,
                 defence=defence and defence["price"],
                 weaker=comparisons[-1]["weaker"] if comparisons else None,
                 dif=last["dif"], averages=[last[f"ema{period}"] for period in (21, 55, 144)])
+    if explain:
+        adjacent = sum(z["kind"] == "ADJACENT" and z["direction"] == direction
+                       and start < z["index"] <= end for z in frame["zones"])
+        move["evidence"] = dict(macd=leg_macd(frame, start, end, sign),
+                                momentum=dict(bars=len(indices), aligned=aligned, large=large,
+                                              opposing_runs=pullbacks, complex_pullbacks=None,
+                                              fvg=len(zones), adjacent=adjacent, overlap=overlap,
+                                              points=asdict(score)))
+    return move
 
 
 def _break_reading(bars, deepest, level, sign):
@@ -268,7 +279,7 @@ def inspect_setup(five, thirty, selection=None, *, through="trigger", failed_bre
     span = (tip - origin) * sign
     if span <= 0:
         return finish("Parent pivots do not define a directional move.")
-    parent = _move(thirty, start, end, sign)
+    parent = _move(thirty, start, end, sign, explain=through == "parent")
     bars = five["bars"]
     # A reviewed closure can preserve the parent origin. Its turning wick
     # and the entire execution sequence must still be in this session.
@@ -310,7 +321,7 @@ def inspect_setup(five, thirty, selection=None, *, through="trigger", failed_bre
     if distance <= 0 or not any(sign*(bars[i][other]-bars[i-1][other]) < 0
                                 for i in range(pivot+1, deepest+1)):
         return finish("No opposing lower-chart swing yet.")
-    correction = _move(five, pivot, deepest, -sign)
+    correction = _move(five, pivot, deepest, -sign, explain=through == "correction")
     correction["depth"] = distance / span
     correction["turns"] = sum(pivot < p["index"] <= deepest and p["kind"] == other
                               for p in five["short"])

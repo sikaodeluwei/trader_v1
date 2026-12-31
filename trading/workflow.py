@@ -67,7 +67,7 @@ def evaluate(five, thirty, selection=None, answers=None, max_points=None):
     result["steps"]["30m"] = dict(
         origin=p["start"], direction=p["direction"], phase=answers.get("parent_phase"),
         strength=p["estimate"], scale=answers.get("parent_scale"),
-        defence=breach, counter_move=dict(label=label, time=s["counter"]))
+        defence=breach, counter_move=dict(label=label, time=s["counter"]), evidence=p["evidence"])
     if p["boxed"]:
         return stop("Parent remains inside a range candidate.", "reassess")
     if p["estimate"] <= 0:
@@ -102,7 +102,7 @@ def evaluate(five, thirty, selection=None, answers=None, max_points=None):
     ending = c["ending"]
     step = dict(origin=c["start"], direction=c["direction"], phase=answers.get("correction_phase"),
                 strength=c["estimate"], scale=answers.get("correction_scale"),
-                defence=ending["medium"], signal=None)
+                defence=ending["medium"], signal=None, evidence=c["evidence"])
     result["steps"]["5m"] = step
     if c["direction"] == p["direction"] or c["depth"] >= 1:
         return stop("No smaller opposing move inside this parent.", "reassess")

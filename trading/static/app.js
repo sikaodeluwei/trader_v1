@@ -551,14 +551,57 @@ function activeDecision() {
   return saved?JSON.parse(saved.detected).workflow:(data.assisted?.workflow || data.workflow);
 }
 
+function legEvidence(box,chart,{macd, momentum:m}) {
+  const details=document.createElement("details"), title=document.createElement("summary");
+  title.textContent=chart+" · MACD and momentum";
+  details.className="legEvidence";
+  details.append(title);
+  const dif=n=>n==null?"unavailable":signed(n);
+  function path(label,p) {
+    const lines=[p.state+" · "+p.known+"/"+p.samples+" readings · "+p.crossings+" zero crossings"];
+    if(p.known) lines.push("First bar "+dif(p.origin)+" · last "+dif(p.last));
+    if(p.first) lines.push("First on the move’s side of zero · "+stamp(p.first));
+    if(p.deepest) lines.push("Pullback from "+dif(p.peak.dif)+" at "+stamp(p.peak.time)+
+      " to "+dif(p.deepest.dif)+" at "+stamp(p.deepest.time));
+    if(p.crossings>1) lines.push("Check for repeated crossings around zero.");
+    record(details,label,lines);
+  }
+  path(chart+" DIF through the price extreme",macd.path);
+  if(macd.hourly) path("1h DIF · whole hours inside the move",macd.hourly);
+  const c=macd.comparison, after=macd.after_tip;
+  const lines=[];
+  if(after) lines.push("After the extreme · "+after.bars+" more bars · latest DIF "+dif(after.dif)+" at "+stamp(after.time));
+  if(c) {
+    for(const w of [c.previous,c.current]) {
+      lines.push("Price "+price(w.price)+" at "+stamp(w.price_time)+" · DIF "+dif(w.dif)+" at "+stamp(w.dif_time)+
+        " · histogram peak "+price(w.peak)+" · area "+price(w.area));
+    }
+    lines.push("Opposite crossover on bar starting "+stamp(c.confirmed_on));
+    if(!c.full_runs_inside) lines.push("Some histogram bars are outside the move.");
+  } else lines.push("No confirmed pair of price and DIF extremes for this move.");
+  lines.push("Judge scale and phase separately. A return near zero needs chart context.");
+  record(details,"Phase and scale",lines);
+  const pts=m.points;
+  record(details,"Momentum estimate",[
+    "Trend "+pts.trend+" · "+m.aligned+"/"+m.bars+" aligned bodies, "+m.large+" large",
+    m.opposing_runs+" opposing runs used as pullbacks · complexity ungraded",
+    "Imbalance "+pts.imbalance+" · "+m.fvg+" open FVGs · "+m.adjacent+" adjacent gaps excluded",
+    "Overlap "+pts.overlap+" · "+(m.overlap==null?"unavailable":pct(m.overlap))+" · range adjustment "+pts.background
+  ]);
+  box.append(details);
+}
+
 function describeDecision(box,w) {
   box.replaceChildren();
   for(const [chart,m] of Object.entries(w.steps)) {
     const move=chart==="30m"?data.strategy.parent:data.strategy.correction;
+    const comparison=m.evidence?.macd.comparison;
+    const weaker=m.evidence?comparison?.weaker:move?.weaker;
     const lines=["Origin "+stamp(m.origin)+" · "+names[m.direction],
       "Phase "+(m.phase || "unclear")+" · strength "+(m.strength>0?m.strength+"/10 estimate":"ungraded"),
       "Scale "+(m.scale || "unclear")+" · defence "+valueOfLine(m.defence.level)+" · "+m.defence.state,
-      move?.weaker==null?"No completed MACD comparison":move.weaker.length?"Weaker "+move.weaker.join(", "):"No measured weakening"];
+      weaker==null?"No completed MACD comparison":(!comparison?"MACD":comparison.at_tip?"At the extreme":"Earlier pushes")+
+        " · "+(weaker.length?"weaker "+weaker.join(", "):"no measured weakening")];
     if(m.counter_move) lines.push(m.counter_move.label+" · "+(m.counter_move.time?stamp(m.counter_move.time):"waiting"));
     else {
       lines.push(pct(move.depth)+" retraced · "+move.turns+" confirmed turns · "+move.ending.evidence);
@@ -568,6 +611,7 @@ function describeDecision(box,w) {
         w.stage==="5m correction"?"Signal not tested":"No qualifying test");
     }
     record(box,chart+(chart==="30m"?" parent":" correction"),lines);
+    if(m.evidence) legEvidence(box,chart,m.evidence);
   }
   if(w.quality) {
     const q=w.quality, t=w.steps["5m"].signal;
@@ -636,7 +680,9 @@ function strategyReading() {
     (s.test.same_bar?"Same":"Next")+" bar · trigger "+price(s.test.trigger)+
     " · stop "+price(p.stop)+" · T1 "+price(p.t1)+" ("+price(p.reward_risk)+"R at close) · projected T2 "+price(p.t2);
   $("assessSetup").hidden=!w.questions.length || !!monitorTimer;
-  $("nextReview").hidden=!data.history_available;
+  $("nextOpen").hidden=$("nextReview").hidden=!data.history_available;
+  $("nextOpen").disabled=false;
+  $("nextOpen").textContent="Next unresolved in study";
   $("nextReview").disabled=false;
   $("nextReview").textContent="Next parent review";
   $("parentFilter").hidden=$("nextTrigger").hidden=$("studyReport").hidden=!data.history_available;
@@ -725,12 +771,13 @@ $("checklist").onsubmit=e=>{
   });
 };
 
-$("nextReview").onclick=()=>run(async()=>{
+for(const id of ["nextReview","nextOpen"]) $(id).onclick=()=>run(async()=>{
   pause();
-  const next=await request("/next-review?cursor="+data.cursor);
+  const open=id==="nextOpen";
+  const next=await request("/next-review?cursor="+data.cursor+(open?"&open=1":""));
   if(next==null) {
-    $("nextReview").disabled=true;
-    $("nextReview").textContent="No later parent reviews";
+    $(id).disabled=true;
+    $(id).textContent=open?"No later unresolved reviews":"No later parent reviews";
     return;
   }
   $("diagnostics").open=false;
@@ -776,7 +823,8 @@ async function showReport() {
     (s.workflow.protection?" · "+s.workflow.protection+" · "+s.workflow.max_points+" pts limit":""):
     "Archived trigger scan. No strategy decisions recorded.";
   $("assistedStats").textContent=s.assisted && Object.keys(s.assisted.stages).length?
-    "With offline judgments · "+counts(s.assisted.stages)+" · "+counts(s.assisted.reasons):"";
+    "With offline judgments · "+report.unresolved.length+" of "+report.pending.length+" still open in study · "+
+    counts(s.assisted.stages)+" · "+counts(s.assisted.reasons):"";
   const parentStats=rows=>rows.length+" triggers across "+new Set(rows.map(r=>r.setup)).size+" parent moves";
   $("parentCounts").textContent=s.missing_defences?
     "Missing parent defence · "+(counts(s.missing_defences)||"none")+

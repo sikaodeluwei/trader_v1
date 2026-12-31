@@ -25,6 +25,9 @@ def judgment_packet(snapshot, answers=None):
                if k != "protection" and not (answers or {}).get(k)}
     return dict(cursor=snapshot["cursor"], key=key, as_of=snapshot["as_of"],
                 prompt="Assess only the open judgments for this close. Omit uncertain fields. "
+                       "Separate phase, chart scale and strength. Compare only aligned moves. "
+                       "The 1h path uses whole hours. Missing DIF or an unconfirmed comparison "
+                       "does not settle scale or phase. There is no fixed near-zero cutoff. "
                        "Give chart reasons. Never prescribe a trade or change a measurement.",
                 evidence=evidence, answers=answers or {}, choices=choices)
 

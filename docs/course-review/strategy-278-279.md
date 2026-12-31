@@ -74,14 +74,32 @@ The 6,240 five-minute bars yield 1,040 completed half-hours. For the comparison,
 |---|---:|---:|
 | Half-hour closes with EMA55 | 0 | 932 |
 | Half-hour closes with EMA144 | 0 | 754 |
-| Directional parent readings with a matched MACD comparison | 0 | 78 |
+| 30m closes with a directional parent and a matched MACD comparison | 0 | 78 |
 | Raw 5m triggers with the revised detector | 177 | 277 |
 | Closes needing parent judgment | 100 | 206 |
 | Distinct moves at those closes | 7 | 8 |
 
 The two scans use the same prices and pattern rules. The revised detector retains all 148 earlier raw triggers in the reset run. More detections do not establish higher accuracy.
 
-In a separate sensitivity check I supplied favourable phase and scale to all 206 parent reviews without saving those answers. Eleven reached correction judgment. Only two had raw triggers, both for the same signal at cursors 1200 and 1201. I reviewed those two separately. The signal was fully covered by the previous two ranges with an unbroken level before T1. The next bar had a body of about 25% of its range. I rejected both. The other 204 closes have no saved assessment in this comparison. It is not a completed backtest.
+In a separate sensitivity check I supplied favourable phase and scale to all 206 parent reviews without saving those answers. Eleven reached correction judgment. Only two had raw triggers, both for the same signal at cursors 1200 and 1201. I reviewed those two separately. The signal was fully covered by the previous two ranges with an unbroken level before T1. The next bar had a body of about 25% of its range. I rejected both. That first comparison left 204 closes without notes.
+
+### Phase and scale review
+
+At 04:36–06:15 in 279 the hourly decline is judged too small for the hourly chart. The review shifts to 30m. At 09:18–10:48 the 5m recovery is judged to be of 5m scale and still developing. These are separate decisions. The replay retains the 30m and 5m pair for indices. Hourly DIF is additional context for the same parent.
+
+The replay starts at the defined price extreme and follows DIF through the bar containing the other extreme. Earlier bars can warm up the averages. For the hourly comparison, only complete clock hours contained in the move count. Gaps restart warm-up except at explicitly listed closures. A first crossing onto the directional side starts an excursion. A subsequent retreat can move toward, touch or cross zero. The panel shows the deepest retreat and its preceding local peak or trough. Repeated crossings need review. There is no numerical cutoff for a near return.
+
+Following [223, 304 and 306](strategy-aids.md), the panel separates a price extreme from a later DIF extreme and waits for the opposite DIF/DEA crossover. Both prices and the first DIF extreme must be inside the move. The panel flags an earlier pair or histogram runs extending outside the move. A missing comparison leaves maturity uncertain. These observations do not assign phase, award momentum points or override a failed check.
+
+**Retrospective MNQ review with the 21 listed closures.** The follow-up kept the two original assessments and added notes at the other 204 closes. Eight parent moves account for all 206 closes. Each move received a discretionary reading, checked against the evidence available at each eligible close. The reviewer had seen adjacent closes and aggregate results. None of the eight had a confirmed pair for the selected move at these review points.
+
+| Parent judgment | Moves | Closes | Evidence |
+|---|---:|---:|---|
+| Below 30m scale | 4 | 153 | Single bursts or uninterrupted pushes without a convincing internal return |
+| Scale unclear | 2 | 29 | A displacement dominated one decline. The other move had rising swings but a late DIF crossing and negative hourly DIF. |
+| Equal scale accepted | 2 | 24 | One decline had a lower high separating pushes despite a modest DIF retreat. The other had a brief zero recross. Both readings are debatable. |
+
+Of the 24 closes reaching 5m, 14 lacked end evidence and five had unclassified strength. Three reached entry review without a fresh signal. Two tested the same rejected signal. No strategy entry qualified. The 29 open closes remain available for review. The study checks the decision process and cannot estimate profitability.
 
 ## What the foundations must provide
 

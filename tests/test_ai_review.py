@@ -6,6 +6,7 @@ from trading.ai_review import (assisted, export, judgment_packet, load_judgments
                                load_reviews, matching_review, packet)
 from trading.analysis.replay import Replay, example_bars
 from trading.history import run
+from trading.web import _report
 from trading.workflow import QUESTIONS
 
 
@@ -25,6 +26,9 @@ def test_reviewed_batch_uses_only_matching_judgments_and_explicit_mes_risk(tmp_p
     blocked = run(replay, tmp_path / "refused", path, protection="Signal wick", max_points=2)
     assert blocked["workflow"]["tracked"] == 0
     assert blocked["assisted"]["reasons"] == {"One unit exceeds the planned risk limit.": 1}
+    report = _report(replay, tmp_path / "refused")
+    assert 151 in report["pending"] and 151 not in report["unresolved"]
+    assert set(report["unresolved"]) == set(report["pending"]) - {151}
     with pytest.raises(ValueError, match="MES"):
         run(Replay(replay.bars, synthetic=False, instrument="MNQ"), tmp_path / "mnq", path,
             protection="Signal wick", max_points=3)
@@ -36,6 +40,8 @@ def test_workflow_questions_stop_at_the_reached_chart_and_match_exact_close(tmp_
     q = judgment_packet(snap)
     assert set(q["choices"]) == {"parent_scale", "parent_phase"}
     assert "five" not in q["evidence"] and "plan" not in json.dumps(q)
+    assert q == judgment_packet(Replay(r.bars[:151], synthetic=True).snapshot(151))
+    assert "hourly" in q["evidence"]["decision"]["steps"]["30m"]["evidence"]["macd"]
     answers = dict(parent_phase="Early or continuing", parent_scale="Larger")
     item = dict(cursor=151, answers=answers, key=q["key"], reason="Example parent")
     bundle = dict(dataset=r.dataset, reviewer="Example", disclosure="Test", reviews=[item])
@@ -44,6 +50,8 @@ def test_workflow_questions_stop_at_the_reached_chart_and_match_exact_close(tmp_
     notes = load_judgments(path, r.dataset)
     w = assisted(snap, notes, 151)["workflow"]
     assert w["stage"] == "5m correction" and "plan" not in w
+    assert "hourly" not in w["steps"]["5m"]["evidence"]["macd"]
+    assert w["steps"]["5m"]["evidence"]["momentum"]["points"] == snap["strategy"]["correction"]["components"]
     assert assisted(r.snapshot(152), notes, 151) is None
     assert assisted(r.snapshot(151, [13, 21]), notes, 151) is None
     assert "five" in judgment_packet(snap, answers)["evidence"]

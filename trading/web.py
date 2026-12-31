@@ -48,11 +48,14 @@ def _report(replay, directory):
             raise ValueError("Assessments belong to a different replay.")
         reviews = {r["cursor"]: r for r in notes["reviews"]}
     pending = []
+    unresolved = []
     with (directory / "decisions.jsonl").open(encoding="utf8") as stream:
         def rows():
             for r in map(json.loads, stream):
                 if r.get("workflow", {}).get("status") == "review":
                     pending.append(r["cursor"])
+                    if (r.get("assisted") or r)["workflow"]["status"] == "review":
+                        unresolved.append(r["cursor"])
                 if r["status"] == "review":
                     yield r
 
@@ -64,7 +67,7 @@ def _report(replay, directory):
                          review=reviews.get(r["cursor"]))
                     for r in rows()]
     return dict(summary=summary, cases=cases, strategy=strategy, screened=screened,
-                triggers=triggers, pending=pending)
+                triggers=triggers, pending=pending, unresolved=unresolved)
 
 
 def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None):
@@ -112,7 +115,8 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
                 except ValueError:
                     return self.respond({"error": "Expected a replay cursor."}, 400)
                 if url.path == "/next-review":
-                    return self.respond(next((i for i in report["pending"] if i > cursor), None))
+                    queue = "unresolved" if params.get("open") == ["1"] else "pending"
+                    return self.respond(next((i for i in report[queue] if i > cursor), None))
                 filtered = params.get("parent") == ["1"]
                 with_ai = params.get("ai") == ["1"]
                 for row in report["triggers"]:

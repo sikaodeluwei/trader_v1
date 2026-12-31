@@ -105,7 +105,8 @@ dialog select {margin-top:15px;flex:1;min-width:0}
 #strategy button {margin-top:12px;width:100%}
 #parentFilter,#aiFilter {margin-top:9px;color:var(--muted)}
 #aiPanel,#parentAudit {margin-top:12px;background:#f1f5fd;border-radius:8px;padding:12px}
-#aiPanel summary,#parentAudit summary {cursor:pointer;color:var(--blue);font-weight:600}
+.legEvidence {margin:8px 0;font-size:13px}
+.legEvidence summary,#aiPanel summary,#parentAudit summary {cursor:pointer;color:var(--blue);font-weight:600}
 #aiNote strong {text-transform:capitalize}
 #aiDisclosure {border-top:1px solid #dae2f0;padding-top:9px;font-size:12px}
 #moves .warning {color:#935106}
