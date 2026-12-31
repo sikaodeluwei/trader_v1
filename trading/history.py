@@ -124,7 +124,7 @@ def run(replay, directory):
                 defences[audit["status"]] += 1
                 if row["screen"] == "Missing parent defence":
                     missing[audit["status"]] += 1
-                run_checks["pass" if audit["passes_with_run"] else "fail"] += 1
+                run_checks["pass" if meets_parent_checks(row) else "fail"] += 1
                 endings[row["correction"]["ending"]["evidence"]] += 1
                 warnings.update(row["quality"]["warnings"])
                 focus[row["review_focus"]] += 1
@@ -137,7 +137,7 @@ def run(replay, directory):
     with (directory / "decisions.jsonl").open(encoding="utf8") as stream:
         # Run independently. An earlier, excluded trigger must not occupy a slot.
         screened = study(replay.bars, map(json.loads, stream), None, parent_checks=True)
-    summary = dict(dataset=replay.dataset, source=replay.source, instrument=replay.instrument,
+    summary = dict(trend_method="directional_run", dataset=replay.dataset, source=replay.source, instrument=replay.instrument,
                    from_bar=replay.bars[0].timestamp.isoformat(),
                    through=(replay.bars[-1].timestamp+STEP).isoformat(),
                    bars=len(replay.bars), decisions=counts, reasons=reasons, screens=screens,

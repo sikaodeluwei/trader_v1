@@ -114,9 +114,10 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
                     params = parse_qs(url.query)
                     cursor = int(params.get("cursor", [min(210, len(replay.bars))])[0])
                     selection = json.loads(params["study"][0]) if "study" in params else None
-                    snapshot = _with_study(replay.snapshot(cursor), selection)
-                    snapshot["history_available"] = report is not None
-                    snapshot["has_ai_reviews"] = bool(ai_reviews)
+                    trend = json.loads(params["trend"][0]) if "trend" in params else None
+                    snapshot = _with_study(replay.snapshot(cursor, trend), selection)
+                    snapshot["history_available"] = report is not None and trend is None
+                    snapshot["has_ai_reviews"] = bool(ai_reviews) and trend is None
                     snapshot["ai_review"] = matching_review(snapshot, ai_reviews)
                     return self.respond(snapshot)
                 except ValueError as error:
@@ -135,7 +136,8 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
                 request = json.loads(self.rfile.read(size))
                 if not isinstance(request, dict):
                     raise ValueError("Expected a journal record.")
-                snapshot = _with_study(replay.snapshot(request.get("cursor")), request.get("study"))
+                snapshot = _with_study(replay.snapshot(request.get("cursor"), request.get("trend")),
+                                       request.get("study"))
                 journal.record(snapshot, request)
                 self.respond(journal.history())
             except ValueError as error:

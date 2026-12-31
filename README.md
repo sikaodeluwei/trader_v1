@@ -50,11 +50,11 @@ For MES use `--csv private-data/mes.csv` in both commands. **Next trigger** jump
 
 The directory holds each close in `decisions.jsonl`, tracked cases in `study.json` and `parent-checks.json`, and totals in `summary.json`. Optional local `assessments.json` chart notes can accompany the same dataset. Private files include prices. Keep them outside Git.
 
-### Investigate the parent selection
+### Define the parent move
 
-Open **Why this parent score?** to see the Chapter 8 components, indicator availability and why a medium defence might be absent. **Compare on 30m chart** appears when an earlier origin belongs to the same sequence of higher highs and lows or lower highs and lows. Blue marks the selected move and amber marks its extension. An amber dashed line shows a defence recovered only by the wider selection. The alternative never replaces a saved decision, an AI review or the trading rules.
+Automatic mode follows the uninterrupted directional swings on 30m and anchors the move at its price extremes. Zoom and the number of candles on screen have no effect on the strategy. Choose **Define trend** to mark a different interval. Click its first and last completed 30m candles, then switch to 5m to inspect the opposing move. The lower wick comes first in a rise, the upper wick first in a decline. If both extremes occur on one candle the interval is ambiguous.
 
-New studies can filter for **Missing parent defence**, **Earlier defence in same run** and **Parent check changed**. The first shows triggers rejected at that step. The second also includes weak moves with a defence earlier in the trend. The third compares the score and defence checks together.
+The selected endpoints stay fixed as you step forward. A new extreme resets the pullback. Rewinding before the selected interval is complete or crossing a data gap restores automatic mode. **Use automatic** returns to the automatic study and its matching AI notes. Saved assessments retain the chosen interval. Open **Why this parent score?** to see the score components, defence and indicator availability. The former four-swing method appears only as a comparison. Regenerate historical studies in a fresh directory when changing methods.
 
 ## Compare offline AI reviews
 

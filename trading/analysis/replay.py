@@ -116,7 +116,7 @@ class Replay:
             digest.update(f"{ts.isoformat()} {prices}\n".encode())
         self.dataset = digest.hexdigest()
 
-    def snapshot(self, cursor: int):
+    def snapshot(self, cursor: int, trend=None):
         if type(cursor) is not int or not 1 <= cursor <= len(self.bars):
             raise ValueError("Choose an available bar.")
         prefix = self.bars[:cursor]
@@ -129,7 +129,7 @@ class Replay:
             thirty["formations"] = []
             thirty["review"] = []
         five = _frame(prefix, "5m", self.instrument)
-        setup = inspect_setup(five, thirty)
+        setup = inspect_setup(five, thirty, trend)
         return dict(cursor=cursor, total=len(self.bars), dataset=self.dataset,
                     source=self.source, as_of=as_of.isoformat(),
                     instrument=self.instrument, five=five, thirty=thirty,

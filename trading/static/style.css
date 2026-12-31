@@ -65,6 +65,11 @@ input[type=checkbox] {width:15px;height:15px}
 #questions .row {justify-content:space-between;margin-top:8px}
 #questions button {font-size:12px;padding:5px 10px}
 #studies {row-gap:6px}
+#trendTools {padding:12px 16px 0;flex-wrap:wrap}
+#trendTools button {padding:6px 10px;font-size:13px}
+#trendTools small {flex:1;min-width:180px}
+#trendTools.selecting + #ohlc {color:var(--blue)}
+#trendTools.selecting ~ #chart {cursor:crosshair}
 #defencePanel .row {margin:10px 0;flex-wrap:wrap}
 #defencePanel button {padding:6px 12px}
 #defenceReading {color:var(--ink)}

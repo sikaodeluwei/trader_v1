@@ -148,12 +148,51 @@ def _entry_quality(five, index, sign, target):
                 obstacle=obstacle, warnings=warnings)
 
 
-def parent_audit(frame, setup):
-    """Compare the four-pivot origin with the uninterrupted directional run.
+def _trend_bounds(frame, selection):
+    """Choose a move independently of zoom, then anchor it to actual wicks."""
+    bars = frame["bars"]
+    first = max(frame["gaps"], default=0)
+    if selection is not None:
+        if (not isinstance(selection, list) or len(selection) != 2
+                or any(type(i) is not int for i in selection)
+                or not first <= selection[0] < selection[1] < len(bars)
+                or not frame["structure"]):
+            raise ValueError("Select two completed 30m candles in the current continuous history.")
+        indices = range(selection[0], selection[1]+1)
+        low = min(indices, key=lambda i: bars[i]["low"])
+        high = max(indices, key=lambda i: bars[i]["high"])
+        if high == low:
+            raise ValueError("Both extremes are on one 30m candle. Choose a clearer move.")
+        sign = 1 if low < high else -1
+        origin = min(low, high)
+        side = "high" if sign == 1 else "low"
+        tip = max(reversed(indices), key=lambda i: sign * bars[i][side])
+        return origin, tip, sign
 
-    Walk the existing short line backwards without restarting Chapter 2 pairing.
-    The alternative is evidence for review only. Keep the same tip and cursor.
-    """
+    # Direction is a local structure reading. Extend the leg through every
+    # supporting swing without changing the Chapter 2 line or its pairing.
+    if frame["state"] not in ("uptrend", "downtrend"):
+        return None
+    sign = 1 if frame["state"] == "uptrend" else -1
+    kind = "low" if sign == 1 else "high"
+    points = [p for p in frame["short"] if p["index"] >= first]
+    left = len(points) - 2
+    while left > 0:
+        prior, later = points[left-1], points[left+1]
+        if prior["kind"] != later["kind"] or sign*(later["price"] - prior["price"]) <= 0:
+            break
+        left -= 1
+    start = next(p["index"] for p in points[left:] if p["kind"] == kind)
+    end = next(p["index"] for p in reversed(points) if p["kind"] != kind)
+    side = "high" if sign == 1 else "low"
+    indices = range(start, end+1)
+    origin = min(indices, key=lambda i: sign * bars[i][kind])
+    tip = max(reversed(indices), key=lambda i: sign * bars[i][side])
+    return (origin, tip, sign) if origin < tip else None
+
+
+def parent_audit(frame, setup):
+    """Explain the active trend. The former four-pivot estimate is diagnostic."""
     parent = setup.get("parent")
     if not parent:
         return None
@@ -161,77 +200,77 @@ def parent_audit(frame, setup):
     points = [p for p in frame["short"] if p["index"] >= first]
     sign = 1 if setup["bias"] == "long" else -1
     kind = "low" if sign == 1 else "high"
-    tip = next(p["index"] for p in reversed(points) if p["kind"] != kind)
-    left = len(points) - 4
-    while left > 0:
-        prior, later = points[left-1], points[left+1]
-        if prior["kind"] != later["kind"] or sign*(later["price"] - prior["price"]) <= 0:
-            break
-        left -= 1
-    origin = next(p["index"] for p in points[left:] if p["kind"] == kind)
-    wider = None
-    if frame["bars"][origin]["time"] < parent["start"]:
-        wider = _move(frame, origin, tip, sign)
+    bars = frame["bars"]
+    origin = next(i for i in range(first, len(bars)) if bars[i]["time"] == parent["start"])
+    tip = next(i for i in range(origin+1, len(bars)) if bars[i]["time"] == parent["end"])
+    recent = None
+    if "selection" not in setup:
+        start = next(p["index"] for p in points[-4:] if p["kind"] == kind)
+        end = next(p["index"] for p in reversed(points) if p["kind"] != kind)
+        if (start, end) != (origin, tip):
+            recent = _move(frame, start, end, sign)
     count = sum(p["kind"] == kind for p in points)
     if parent["defence"] is not None:
         status = "inside selection"
-    elif wider and wider["defence"] is not None:
-        status = "earlier in same run"
     elif any(p["kind"] == kind and first <= p["index"] < origin for p in frame["medium"]):
-        status = "before directional run"
+        status = "before selected move"
     elif count < 3:
         status = "too few same-kind swings"
     else:
         status = "no confirmed medium pivot"
-    return dict(status=status, kind=kind, count=count, wider=wider,
-                bars_at_tip=tip-first+1,
-                passes_with_run=meets_parent_checks({"parent": wider or parent}))
+    return dict(status=status, kind=kind, count=count, recent=recent,
+                origin_price=bars[origin][kind], bars_at_tip=tip-first+1,
+                passes_recent=meets_parent_checks({"parent": recent or parent}))
 
 
-def inspect_setup(five, thirty):
+def inspect_setup(five, thirty, selection=None):
     """Select a provisional parent and isolate its own correction on the lower chart."""
     result = {"status": "watch", "bias": None}
 
     def finish(reason, status="watch"):
         return dict(result, reason=reason, status=status)
 
-    if not thirty["structure"]:
+    if selection is None and not thirty["structure"]:
         return finish("No current completed 30m context.")
-    trend = thirty["state"]
-    if trend not in ("uptrend", "downtrend"):
+    bounds = _trend_bounds(thirty, selection)
+    if bounds is None:
         return finish("No directional 30m structure.")
-    up = trend == "uptrend"
-    sign = 1 if up else -1
+    start, end, sign = bounds
+    up = sign == 1
+    trend = "uptrend" if up else "downtrend"
     side, other = ("high", "low") if up else ("low", "high")
-    points = thirty["short"][-4:]
-    tip = next(p for p in reversed(points) if p["kind"] == side)
-    origin = next(p for p in points if p["kind"] == other)
-    span = (tip["price"] - origin["price"]) * sign
+    tip = thirty["bars"][end][side]
+    origin = thirty["bars"][start][other]
+    span = (tip - origin) * sign
     if span <= 0:
         return finish("Parent pivots do not define a directional move.")
-    parent = _move(thirty, origin["index"], tip["index"], sign)
+    parent = _move(thirty, start, end, sign)
     bars = five["bars"]
     # A partial new session must not borrow the previous session's parent.
     if parent["start"] < bars[max(five["gaps"], default=0)]["time"]:
+        if selection is not None:
+            raise ValueError("The selected trend precedes a gap in the 5m history.")
         return finish("A data gap separates the two charts.")
     end_time = (datetime.fromisoformat(parent["end"]) + timedelta(minutes=30)).isoformat()
     pivot = next((i for i in range(len(bars)-1, -1, -1)
                   if parent["end"] <= bars[i]["time"] < end_time
-                  and bars[i][side] == tip["price"]), None)
+                  and bars[i][side] == tip), None)
     if pivot is None:
         return finish("Parent extreme unavailable on the execution chart.")
-    result.update(parent=parent, bias="long" if up else "short", target=tip["price"],
+    if selection is not None:
+        result["selection"] = selection
+    result.update(parent=parent, bias="long" if up else "short", target=tip,
                   setup=trend + "/" + parent["end"], turn=bars[pivot]["time"])
     after = bars[pivot+1:]
-    if any((b[side]-tip["price"])*sign > 0 for b in after):
+    if any((b[side]-tip)*sign > 0 for b in after):
         return finish("Fresh parent extreme ends this pullback.", "reset")
-    if any((b[other]-origin["price"])*sign < 0 for b in after):
+    if any((b[other]-origin)*sign < 0 for b in after):
         return finish("Parent origin crossed. Reassess direction.", "reset")
     if not after:
         return finish("Waiting for a counter-move after the parent extreme.")
     deepest = min(range(pivot+1, len(bars)), key=lambda i: sign*bars[i][other])
     price = bars[deepest][other]
-    distance = sign * (tip["price"] - price)
+    distance = sign * (tip - price)
     if distance <= 0 or not any(sign*(bars[i][other]-bars[i-1][other]) < 0
                                 for i in range(pivot+1, deepest+1)):
         return finish("No opposing lower-chart swing yet.")
@@ -265,14 +304,14 @@ def inspect_setup(five, thirty):
                       "reassess")
     stop = bars[index][other]
     close = bars[-1]["close"]
-    if sign*(close - stop) <= 0 or sign*(tip["price"] - close) <= 0:
+    if sign*(close - stop) <= 0 or sign*(tip - close) <= 0:
         return finish("No room between the signal stop and T1.")
     if not entry["same_bar"] and sign*(bars[-1][other] - stop) < 0:
         return finish("Both signal boundaries crossed on the entry bar.", "reassess")
-    result["plan"] = dict(reference=close, stop=stop, t1=tip["price"], t2=price+sign*span,
-                          reward_risk=(tip["price"]-close)/(close-stop))
+    result["plan"] = dict(reference=close, stop=stop, t1=tip, t2=price+sign*span,
+                          reward_risk=(tip-close)/(close-stop))
     result["screen"] = screen(parent, correction)
-    result["quality"] = _entry_quality(five, index, sign, tip["price"])
+    result["quality"] = _entry_quality(five, index, sign, tip)
     result["review_focus"] = review_focus(result)
     return finish("Trigger observed. Check the two moves and entry quality.", "review")
 

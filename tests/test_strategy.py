@@ -6,7 +6,7 @@ import pytest
 from trading.analysis.replay import Bar, Replay, STEP, _frame, example_bars
 from trading.history import run, study
 from trading.journal import Journal
-from trading.strategy import (QUESTIONS, _break_reading, _ending, _entry_quality, _move, assess,
+from trading.strategy import (QUESTIONS, _break_reading, _ending, _entry_quality, _move, _trend_bounds, assess,
                               inspect_setup, parent_audit, provisional_answers, review_focus)
 from trading.web import _report
 
@@ -34,7 +34,7 @@ def test_parent_turn_and_opposing_move_are_available_at_the_decision_close():
 
 
 @pytest.mark.parametrize("sign", [1, -1])
-def test_wider_origin_can_recover_a_confirmed_pivot_without_promoting_the_creator(sign):
+def test_automatic_trend_keeps_its_origin_and_obeys_strict_promotion(sign):
     start = example_bars()[0].timestamp
     prices = [10, 7, 11, 5, 13, 8, 15, 10, 17, 11]
 
@@ -42,20 +42,59 @@ def test_wider_origin_can_recover_a_confirmed_pivot_without_promoting_the_creato
         bars = tuple(Bar(start + i*6*STEP, p, p+.25, p-.25, p)
                      for i, p in enumerate(100 + sign*v for v in prices))
         frame = _frame(bars, "30m", "MES")
-        selected = _move(frame, 5, 8, sign)
+        assert _trend_bounds(frame, None) == (3, 8, sign)
+        selected = _move(frame, 3, 8, sign)
         audit = parent_audit(frame, dict(bias="long" if sign == 1 else "short", parent=selected))
-        assert selected["defence"] is None
-        assert audit["wider"]["start"] == bars[3].timestamp.isoformat()
-        assert audit["wider"]["end"] == selected["end"]
-        return audit
+        assert audit["recent"]["defence"] is None
+        assert audit["recent"]["start"] == bars[5].timestamp.isoformat()
+        assert audit["recent"]["end"] == selected["end"]
+        return audit, selected["defence"]
 
-    original = compare()
-    assert original["status"] == "earlier in same run"
-    assert original["wider"]["defence"] == 100 + sign*4.75
+    original, defence = compare()
+    assert original["status"] == "inside selection"
+    assert defence == 100 + sign*4.75
     prices[1] = 5  # Equal prior extreme blocks both strict promotion and further extension.
-    tied = compare()
+    tied, defence = compare()
     assert tied["status"] == "no confirmed medium pivot"
-    assert tied["wider"]["defence"] is None
+    assert defence is None
+
+
+def test_explicit_interval_drives_both_charts_before_four_pivots_exist():
+    bars = example_bars()
+    replay = Replay(bars, synthetic=True)
+    assert replay.snapshot(36)["strategy"]["status"] == "watch"
+    chosen = replay.snapshot(36, [0, 5])
+    s = chosen["strategy"]
+    assert len(chosen["thirty"]["short"]) < 4
+    assert s["bias"] == "long" and s["status"] == "review"
+    assert chosen["parent_audit"]["origin_price"] == min(b.low for b in bars[:36])
+    assert s["plan"]["t1"] == max(b.high for b in bars[:36])
+    assert s == Replay(bars[:36], synthetic=True).snapshot(36, [0, 5])["strategy"]
+    assert replay.snapshot(42, [0, 5])["strategy"]["status"] == "reset"
+    short = replay.snapshot(108, [5, 15])["strategy"]
+    assert short["bias"] == "short"
+    assert short["parent"]["start"] == bars[36].timestamp.isoformat()
+    assert short["plan"]["t1"] == min(b.low for b in bars[30:96])
+
+
+def test_selected_extremes_recompute_projections_and_reject_future_and_gaps():
+    bars = example_bars()
+    replay = Replay(bars, synthetic=True)
+    wide = replay.snapshot(140, [13, 22])["strategy"]
+    narrow = replay.snapshot(140, [18, 21])["strategy"]
+    assert wide["parent"]["start"] == bars[84].timestamp.isoformat()
+    assert narrow["parent"]["start"] == bars[108].timestamp.isoformat()
+    assert wide["correction"]["start"] == narrow["correction"]["start"]
+    assert wide["correction"]["depth"] < narrow["correction"]["depth"]
+    assert wide["plan"]["t2"] - narrow["plan"]["t2"] == 6010 - 5994.25
+    for invalid in ([0, 23], [-1, 2], [3, 3], [True, 2], {"low": 0}, [4, 1]):
+        with pytest.raises(ValueError, match="completed"):
+            replay.snapshot(140, invalid)
+    with pytest.raises(ValueError, match="completed"):
+        Replay(bars[:12]+bars[18:36], synthetic=True).snapshot(30, [0, 4])
+    with pytest.raises(ValueError, match="one 30m candle"):
+        outside = replace(bars[0], low=5900, high=6100)
+        Replay((outside, *bars[1:12]), synthetic=True).snapshot(12, [0, 1])
 
 
 def test_prior_ranges_allow_majority_large_bars_and_invalidations_cancel_setup():

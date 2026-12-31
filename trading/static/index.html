@@ -44,6 +44,11 @@
         <label><input type="checkbox" id="signals">Signal tests</label>
         <label><input type="checkbox" id="selectedMoves">Strategy legs</label>
       </div>
+      <div class="row" id="trendTools">
+        <button id="pickTrend">Define trend</button>
+        <button id="resetTrend" hidden>Use automatic</button>
+        <small id="trendStatus" role="status"></small>
+      </div>
       <div id="ohlc"></div>
       <svg id="chart" role="img" aria-label="Candles with selected feature layers"></svg>
       <div id="macdReadout" class="study"></div>
@@ -80,7 +85,7 @@
         <div class="row status">30m context <b id="parent"></b></div>
         <svg id="overview" role="img" aria-label="Completed 30-minute bars"></svg>
         <div class="row status">5m execution <b id="child"></b></div>
-        <p>Based on the last four short-term swings on each chart. A direction alone gives no entry signal.</p>
+        <p>Local direction uses recent swings. The strategy evaluates the defined move separately.</p>
       </article>
       <article class="panel" id="strategy">
         <div class="row status"><h2>Strategy</h2><b id="route"></b></div>
@@ -90,7 +95,7 @@
         <details id="parentAudit" hidden>
           <summary>Why this parent score?</summary>
           <div id="parentEvidence"></div>
-          <button id="compareOrigin" hidden>Compare on 30m chart</button>
+          <button id="compareOrigin" hidden>Show 30m move</button>
         </details>
         <p id="levels" hidden></p>
         <button id="assessSetup" class="primary" hidden>Assess setup</button>

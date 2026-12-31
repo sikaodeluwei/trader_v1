@@ -9,6 +9,7 @@ const layers = [...document.querySelectorAll("#layers input")];
 let data, journal, position, frame = "five", zoom = 90, pinned, timer, busy = false;
 let monitorTimer;
 let study;
+let picking=false, firstBar=null;
 let assessment;
 let hit = () => null;
 
@@ -18,7 +19,7 @@ async function request(url, payload) {
   });
   if (!res.headers.get("content-type")?.includes("application/json")) throw Error("Check the local replay server.");
   const body = await res.json();
-  if (!res.ok) throw Error(body.error);
+  if (!res.ok) throw Object.assign(Error(body.error),{status:res.status});
   return body;
 }
 
@@ -294,14 +295,10 @@ function chart(svg, f, mini=false) {
             const a=x(Math.max(start,from))-dx/2, b=x(to)+dx/2;
             html+='<rect x="'+a+'" y="'+top+'" width="'+(b-a)+'" height="'+(bottom-top)+
               '" fill="#2358dd" opacity=".07"><title>Selected '+(frame==="five"?"correction":"parent")+'</title></rect>';
-            const wider=frame==="thirty" && data.parent_audit?.wider;
-            if(wider) {
-              const origin=f.bars.findIndex(b=>b.time===wider.start);
-              const edge=x(Math.max(start,origin))-dx/2;
-              html+='<rect x="'+edge+'" y="'+top+'" width="'+(a-edge)+'" height="'+(bottom-top)+
-                '" fill="#d59519" opacity=".14"><title>Earlier part of directional run</title></rect>';
-              if(wider.defence!=null && m.defence==null && wider.defence>=low && wider.defence<=high)
-                line(edge,y(wider.defence),right,y(wider.defence),"#a06100","5 3");
+            if(frame==="thirty") {
+              const up=s.bias==="long";
+              if(from>=start) label(x(from),y(data.parent_audit.origin_price)+(up?15:-7),"Start","#2255d6");
+              label(x(to),y(s.target)+(up?-7:15),"End","#2255d6");
             }
             if(m.defence!=null && m.defence>=low && m.defence<=high)
               line(a,y(m.defence),right,y(m.defence),"#8b50c6","5 3");
@@ -517,14 +514,13 @@ function parentEvidence(s,audit) {
   if(missing.length) lines.push("Insufficient history there for EMA "+missing.join(", "));
   if(s.parent.dif==null) lines.push("DIF unavailable there");
   if(s.parent.weaker==null) lines.push("No matching pair of completed MACD waves. Phase remains open.");
-  record(panel,"Four recent swings · "+s.parent.estimate+"/10",lines);
-  const m=audit.wider;
-  $("compareOrigin").hidden=!m;
+  record(panel,"Defined move · "+s.parent.estimate+"/10",lines);
+  const m=audit.recent;
+  $("compareOrigin").hidden=false;
   if(m) {
-    record(panel,"Wider run · "+m.estimate+"/10",[
-      "From "+stamp(m.start)+" · same extreme",points(m),"Defence "+valueOfLine(m.defence),
-      audit.passes_with_run?"Meets both parent checks":"Does not meet both parent checks",
-      "Amber shows the extension. The original decision stays unchanged."]);
+    record(panel,"Previous four-swing method · "+m.estimate+"/10",[
+      "From "+stamp(m.start)+" to "+stamp(m.end),points(m),"Defence "+valueOfLine(m.defence),
+      "Comparison only. The strategy uses the defined move."]);
   }
 }
 
@@ -573,7 +569,12 @@ function strategyReading() {
   $("parentFilter").hidden=$("nextTrigger").hidden=$("studyReport").hidden=!data.history_available;
   $("nextTrigger").disabled=false;
   $("nextTrigger").textContent="Next trigger";
-  const saved=journal.reviews.find(r=>r.dataset===data.dataset && r.layer==="strategy" && r.observed_at===data.as_of);
+  const saved=journal.reviews.find(r=>{
+    if(r.dataset!==data.dataset || r.layer!=="strategy" || r.observed_at!==data.as_of) return false;
+    const old=JSON.parse(r.detected).strategy;
+    return JSON.stringify(old.selection)===JSON.stringify(s.selection) &&
+      old.parent.start===s.parent?.start && old.parent.end===s.parent?.end && old.bias===s.bias;
+  });
   $("decision").hidden=!saved;
   if(saved) $("decision").textContent=saved.issue+" · "+JSON.parse(saved.detected).explanation;
   $("aiFilter").hidden=!data.has_ai_reviews;
@@ -623,7 +624,7 @@ $("checklist").onsubmit=e=>{
   run(async()=>{
     try {
       journal=await request("/journal",{action:"strategy",dataset:data.dataset,cursor:data.cursor,
-        answers,reason:$("basis").value});
+        trend:data.strategy.selection,answers,reason:$("basis").value});
     } catch(error) {
       $("setupError").textContent=error.message;
       return;
@@ -639,8 +640,8 @@ function listCases(report) {
   const rows=outcomes?report[mode]:report.triggers.filter(r=>{
     if(mode==="eligible") return r.eligible;
     if(mode==="missing") return r.screen==="Missing parent defence";
-    if(mode==="earlier") return r.parent_audit?.status==="earlier in same run";
-    if(mode==="changed") return r.parent_audit && r.parent_audit.passes_with_run!==r.eligible;
+    if(mode==="earlier") return r.parent_audit?.recent?.defence===null && r.parent_audit.status==="inside selection";
+    if(mode==="changed") return r.parent_audit?.passes_recent!=null && r.parent_audit.passes_recent!==r.eligible;
     if(mode==="patterns") return r.ending?.pattern;
     return mode==="triggers" || r.review?.note;
   });
@@ -671,8 +672,8 @@ async function showReport() {
   const parentStats=rows=>rows.length+" triggers across "+new Set(rows.map(r=>r.setup)).size+" parent moves";
   $("parentCounts").textContent=s.missing_defences?
     "Missing parent defence · "+(counts(s.missing_defences)||"none")+
-    ". Four swings · "+parentStats(report.triggers.filter(r=>r.eligible))+
-    ". Wider run · "+parentStats(report.triggers.filter(r=>r.parent_audit?.passes_with_run))+
+    ". Defined move · "+parentStats(report.triggers.filter(r=>r.eligible))+
+    ". Four swings · "+parentStats(report.triggers.filter(r=>r.parent_audit?.passes_recent))+
     ". Parent MACD comparison available on "+report.triggers.filter(r=>r.macd_comparison).length+" triggers.":"";
   $("endings").textContent=s.endings?"Correction readings · "+counts(s.endings):"";
   $("warnings").textContent=s.warnings?"Entry flags can overlap · "+counts(s.warnings):"";
@@ -706,7 +707,22 @@ $("nextTrigger").onclick=()=>run(async()=>{
 });
 $("dismissReport").onclick=()=>$("report").close();
 
+function trendTools() {
+  const s=data.strategy;
+  $("trendTools").hidden=!!monitorTimer;
+  $("trendTools").classList.toggle("selecting",picking);
+  $("pickTrend").textContent=picking?"Cancel":"Define trend";
+  $("resetTrend").hidden=picking || !s.selection;
+  $("trendStatus").textContent=picking?(firstBar==null?
+    "Select the first 30m candle after the last gap.":"Select a later 30m candle. Direction follows the order of the low and high."):
+    (s.selection?"Selected":"Automatic")+" · "+(s.parent?
+      (s.bias==="long"?"Low to high":"High to low")+" · "+price(data.parent_audit.origin_price)+
+      " → "+price(s.target)+" · "+s.parent.start.slice(11,16)+" – "+s.parent.end.slice(11,16)+" UTC":
+      "Waiting for a directional move");
+}
+
 function render() {
+  trendTools();
   strategyReading();
   const {cursor,total,five,thirty}=data;
   const last=five.bars.at(-1);
@@ -740,15 +756,21 @@ function render() {
   draw();
 }
 
-async function load(cursor, selection=study) {
+async function load(cursor, selection=study, trend=data?.strategy.selection) {
   if(!journal) journal=await request("/journal");
   let update;
   try {
     const query=new URLSearchParams();
     if(cursor) query.set("cursor",cursor);
     if(selection) query.set("study",JSON.stringify(selection));
+    if(trend) query.set("trend",JSON.stringify(trend));
     update=await request("/snapshot?"+query);
   } catch(err) {
+    if(trend && cursor!==data.cursor && err.status===400) {
+      await load(cursor,null,null);
+      $("notice").textContent="Outside the chosen interval’s history. Automatic trend restored.";
+      return;
+    }
     if(monitorTimer) {
       $("workspace").hidden=true;
       data=null;
@@ -787,6 +809,8 @@ async function load(cursor, selection=study) {
   position=journal.trades.find(t=>t.dataset===data.dataset && t.exit===null);
   if(position && (!cursor || data.cursor<position.entry_bar)) data=await request("/snapshot?cursor="+position.entry_bar);
   study=selection && data[selection.frame].study ? selection : null;
+  picking=false;
+  firstBar=null;
   pinned=null;
   $("workspace").hidden=!$("log").hidden;
   render();
@@ -798,6 +822,7 @@ function save(action) {
   if(!input.value.trim()) {input.focus();input.required=true;input.reportValidity();return;}
   run(async()=>{
     const payload={dataset:data.dataset,cursor:data.cursor,action,reason:input.value,id:position?.id,study,
+      trend:data.strategy.selection,
       frame,layer:$("layer").value,index:pinned,issue:$("issue").value};
     if(review && assessment) Object.assign(payload,{layer:"review",topic:assessment.topic,
       level:assessment.level,direction:assessment.direction,issue:$("verdict").value});
@@ -850,7 +875,8 @@ function showLog(show) {
         .map(([k,v])=>k.replaceAll("_"," ")+" · "+v);
       const s=result.strategy;
       record($("reviews"),r.issue+" · "+result.explanation+" · "+r.source,
-        [stamp(r.observed_at),r.reason,s.correction?.ending?.evidence,
+          [stamp(r.observed_at),(s.selection?"Selected":"Automatic")+" · "+stamp(s.parent.start)+" to "+stamp(s.parent.end),
+            r.reason,s.correction?.ending?.evidence,
           ...(s.quality?.warnings || []),...selections].filter(Boolean));
       continue;
     }
@@ -897,7 +923,47 @@ $("save").onclick=()=>save("review");
 $("cancel").onclick=()=>$("review").close();
 $("chart").onmousemove=e=>{if(pinned==null) inspect(hit(e)??data[frame].bars.length-1);};
 $("chart").onmouseleave=()=>inspect(pinned??data[frame].bars.length-1);
-$("chart").onclick=e=>{pause();const i=hit(e);pinned=pinned===i?null:i;draw();};
+$("pickTrend").onclick=()=>{
+  if(busy) return;
+  pause();
+  if(frame!=="thirty") $("thirty").click();
+  picking=!picking;
+  firstBar=pinned=null;
+  trendTools();
+  draw();
+};
+$("resetTrend").onclick=()=>{pause();run(()=>load(data.cursor,null,null));};
+$("chart").onclick=e=>{
+  if(busy) return;
+  pause();
+  const i=hit(e);
+  if(picking) {
+    if(i==null) return;
+    if(i<(data.thirty.gaps.at(-1)??0)) {
+      $("trendStatus").textContent="Choose an interval after the last gap or rewind to that session.";
+      return;
+    }
+    if(firstBar==null || i<=firstBar) {
+      firstBar=pinned=i;
+      trendTools();
+      draw();
+      return;
+    }
+    $("selectedMoves").checked=true;
+    run(async()=>{
+      try {await load(data.cursor,null,[firstBar,i]);}
+      catch(err) {
+        if(err.status!==400) throw err;
+        $("trendStatus").textContent=err.message;
+        firstBar=pinned=null;
+        draw();
+      }
+    });
+    return;
+  }
+  pinned=pinned===i?null:i;
+  draw();
+};
 layers.forEach(l=>l.onchange=draw);
 $("scale").onchange=()=>{
   const layer=layers.find(l=>l.value===$("scale").value);
@@ -909,6 +975,9 @@ for(const event of ["onmousemove","onmouseleave","onclick"]) $("oscillator")[eve
 for(const id of ["five","thirty"]) $(id).onclick=()=>{
   if(busy) return;
   if(frame!==id) {
+    picking=false;
+    firstBar=null;
+    trendTools();
     study=null;
     delete data[frame].study;
   }
@@ -918,7 +987,7 @@ for(const id of ["five","thirty"]) $(id).onclick=()=>{
   pinned=null;
   draw();
 };
-$("out").onclick=()=>{zoom=Math.min(250,zoom+20);pinned=null;draw();};
+$("out").onclick=()=>{zoom=Math.min(Math.max(zoom,data[frame].bars.length),zoom+20);pinned=null;draw();};
 $("in").onclick=()=>{zoom=Math.max(10,zoom-20);pinned=null;draw();};
 $("back").onclick=()=>{pause();run(()=>load(data.cursor-1));};
 $("next").onclick=()=>{pause();run(()=>load(data.cursor+1));};
