@@ -7,13 +7,14 @@ import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from trading.ai_review import load_reviews, matching_review
+from trading.ai_review import assisted, load_reviews, matching_review, load_judgments
 from trading.analysis.replay import Replay, example_bars
 from trading.analysis.swing_review import defence_study
 from trading.data.ninjatrader import NinjaChart, mnq_history
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
 from trading.journal import Journal
-from trading.strategy import QUESTIONS, meets_parent_checks
+from trading.strategy import meets_parent_checks
+from trading.workflow import QUESTIONS, evaluate
 
 
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -36,6 +37,8 @@ def _report(replay, directory):
     if summary["dataset"] != replay.dataset:
         raise ValueError("Study belongs to a different replay.")
     cases = json.loads((directory / "study.json").read_text(encoding="utf8"))
+    strategy = (json.loads((directory / "strategy.json").read_text(encoding="utf8"))
+                if "workflow" in summary else [])
     screened = json.loads((directory / "parent-checks.json").read_text(encoding="utf8"))
     reviews = {}
     path = directory / "assessments.json"
@@ -44,20 +47,31 @@ def _report(replay, directory):
         if notes["dataset"] != replay.dataset:
             raise ValueError("Assessments belong to a different replay.")
         reviews = {r["cursor"]: r for r in notes["reviews"]}
+    pending = []
     with (directory / "decisions.jsonl").open(encoding="utf8") as stream:
+        def rows():
+            for r in map(json.loads, stream):
+                if r.get("workflow", {}).get("status") == "review":
+                    pending.append(r["cursor"])
+                if r["status"] == "review":
+                    yield r
+
         triggers = [dict(cursor=r["cursor"], as_of=r["as_of"], bias=r["bias"], setup=r["setup"],
                          macd_comparison=r["parent"]["weaker"] is not None,
                          screen=r["screen"], provisional=r["provisional"], eligible=meets_parent_checks(r),
                          focus=r.get("review_focus"), ending=r["correction"].get("ending"),
                          quality=r.get("quality"), parent_audit=r.get("parent_audit"),
                          review=reviews.get(r["cursor"]))
-                    for r in map(json.loads, stream) if r["status"] == "review"]
-    return dict(summary=summary, cases=cases, screened=screened, triggers=triggers)
+                    for r in rows()]
+    return dict(summary=summary, cases=cases, strategy=strategy, screened=screened,
+                triggers=triggers, pending=pending)
 
 
 def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None):
     report = _report(replay, study) if study else None
     ai_reviews = load_reviews(study, replay.dataset) if study else {}
+    path = study / "judgments.json" if study else None
+    judgments = load_judgments(path, replay.dataset) if path and path.exists() else {}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, body, status=200, mime="application/json"):
@@ -91,12 +105,14 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
                 return self.respond(QUESTIONS)
             if url.path == "/study" and report is not None:
                 return self.respond(report)
-            if url.path == "/next-trigger" and report is not None:
+            if url.path in ("/next-trigger", "/next-review") and report is not None:
                 params = parse_qs(url.query)
                 try:
                     cursor = int(params.get("cursor", [""])[0])
                 except ValueError:
                     return self.respond({"error": "Expected a replay cursor."}, 400)
+                if url.path == "/next-review":
+                    return self.respond(next((i for i in report["pending"] if i > cursor), None))
                 filtered = params.get("parent") == ["1"]
                 with_ai = params.get("ai") == ["1"]
                 for row in report["triggers"]:
@@ -119,6 +135,7 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
                     snapshot["history_available"] = report is not None and trend is None
                     snapshot["has_ai_reviews"] = bool(ai_reviews) and trend is None
                     snapshot["ai_review"] = matching_review(snapshot, ai_reviews)
+                    snapshot["assisted"] = assisted(snapshot, judgments, cursor)
                     return self.respond(snapshot)
                 except ValueError as error:
                     return self.respond({"error": str(error)}, 400)
@@ -127,7 +144,8 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
         def do_POST(self):
             if isinstance(replay, NinjaChart):
                 return self.respond({"error": "Chart monitoring is read-only."}, 403)
-            if not self.local() or self.path != "/journal" or self.headers.get_content_type() != "application/json":
+            if (not self.local() or self.path not in ("/journal", "/evaluate")
+                    or self.headers.get_content_type() != "application/json"):
                 return self.send_error(403)
             try:
                 size = int(self.headers.get("Content-Length", "0"))
@@ -138,7 +156,15 @@ def server(replay: Replay | NinjaChart, journal: Journal, port=8765, study=None)
                     raise ValueError("Expected a journal record.")
                 snapshot = _with_study(replay.snapshot(request.get("cursor"), request.get("trend")),
                                        request.get("study"))
-                journal.record(snapshot, request)
+                if self.path == "/evaluate":
+                    if request.get("dataset") != replay.dataset:
+                        raise ValueError("Data changed. Reload before reviewing.")
+                    return self.respond(evaluate(snapshot["five"], snapshot["thirty"],
+                                                 request.get("trend"), request.get("answers"),
+                                                 request.get("max_points")))
+                if request.get("action") in ("simulate", "strategy"):
+                    snapshot["assisted"] = assisted(snapshot, judgments, snapshot["cursor"])
+                journal.record(snapshot, request, replay=replay)
                 self.respond(journal.history())
             except ValueError as error:
                 self.respond({"error": str(error)}, 400)

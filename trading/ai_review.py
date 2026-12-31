@@ -8,6 +8,58 @@ from pathlib import Path
 from trading.analysis.replay import Replay
 from trading.data.ninjatrader import mnq_history
 from trading.data.ohlc_csv_loader import load_ohlc_market_window
+from trading.workflow import QUESTIONS, evaluate
+
+
+def judgment_packet(snapshot, answers=None):
+    """Expose only reached stages. The identity always includes both closed charts."""
+    f, t = snapshot["five"], snapshot["thirty"]
+    decision = evaluate(f, t, answers=answers) if answers else snapshot["workflow"]
+    bars = [chart["bars"][max(chart["gaps"], default=0):] for chart in (t, f)]
+    identity = [snapshot["instrument"], snapshot["strategy"].get("parent"), *bars]
+    key = sha256(json.dumps(identity, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    evidence = dict(parent=snapshot["strategy"].get("parent"), thirty=bars[0], decision=decision)
+    if "5m" in decision["steps"]:
+        evidence.update(five=bars[1], correction=snapshot["strategy"]["correction"])
+    choices = {k: QUESTIONS[k] for k in decision["questions"]
+               if k != "protection" and not (answers or {}).get(k)}
+    return dict(cursor=snapshot["cursor"], key=key, as_of=snapshot["as_of"],
+                prompt="Assess only the open judgments for this close. Omit uncertain fields. "
+                       "Give chart reasons. Never prescribe a trade or change a measurement.",
+                evidence=evidence, answers=answers or {}, choices=choices)
+
+
+def load_judgments(path, dataset):
+    if not path:
+        return {}
+    bundle = json.loads(path.read_text(encoding="utf8"))
+    if bundle["dataset"] != dataset:
+        raise ValueError("Judgments belong to a different replay.")
+    result = {}
+    for item in bundle["reviews"]:
+        answers = item["answers"]
+        if (not isinstance(answers, dict)
+                or any(k == "protection" or k not in QUESTIONS or v not in QUESTIONS[k]
+                       for k, v in answers.items())):
+            raise ValueError("Invalid discretionary answers.")
+        i = item["cursor"]
+        if type(i) is not int or i < 1 or i in result:
+            raise ValueError("Invalid or duplicate judgment cursor.")
+        result[i] = dict(key=_text(item["key"], 64), answers=answers,
+                         reason=_text(item["reason"]), reviewer=_text(bundle["reviewer"]),
+                         disclosure=_text(bundle["disclosure"]))
+    return result
+
+
+def assisted(snapshot, reviews, cursor):
+    note = reviews.get(cursor)
+    if not note or "selection" in snapshot["strategy"] or not snapshot["workflow"]["questions"]:
+        return None
+    question = judgment_packet(snapshot, note["answers"])
+    decision = question["evidence"]["decision"]
+    if note["key"] == question["key"] and set(note["answers"]) <= set(decision["questions"]):
+        return dict(note, workflow=decision)
+    return None
 
 
 END = ("developing", "possible turn", "unclear")
@@ -81,7 +133,7 @@ def matching_review(snapshot, reviews):
     return None
 
 
-def export(replay, directory, output):
+def export(replay, directory, output, *, workflow=False):
     summary = json.loads((directory / "summary.json").read_text(encoding="utf8"))
     if summary["dataset"] != replay.dataset:
         raise ValueError("Study belongs to a different replay.")
@@ -95,6 +147,15 @@ def export(replay, directory, output):
     count = 0
     with (directory / "decisions.jsonl").open(encoding="utf8") as stream, output.open("x", encoding="utf8") as out:
         for row in map(json.loads, stream):
+            if workflow:
+                if row["workflow"]["status"] != "review":
+                    continue
+                snap = replay.snapshot(row["cursor"])
+                question = judgment_packet(snap, (row.get("assisted") or {}).get("answers"))
+                if question["choices"] and question["evidence"]["decision"]["status"] == "review":
+                    print(json.dumps(question, ensure_ascii=False), file=out)
+                    count += 1
+                continue
             if row.get("provisional") != "Unclear" or row["cursor"] in resolved:
                 continue
             # Never pass the history row, prior notes or the simulated results to a model.
@@ -110,6 +171,7 @@ if __name__ == "__main__":
     source.add_argument("--mnq-history", type=Path)
     source.add_argument("--csv", type=Path)
     parser.add_argument("--study", type=Path, required=True)
+    parser.add_argument("--workflow", action="store_true", help="Export reached judgment questions")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.mnq_history:
@@ -117,4 +179,4 @@ if __name__ == "__main__":
     else:
         replay = Replay(load_ohlc_market_window(args.csv, instrument="MES", timeframe="5m").candles,
                         synthetic=False)
-    print(export(replay, args.study, args.out), "review packets written")
+    print(export(replay, args.study, args.out, workflow=args.workflow), "review packets written")

@@ -2,9 +2,55 @@ import json
 
 import pytest
 
-from trading.ai_review import export, load_reviews, matching_review, packet
+from trading.ai_review import (assisted, export, judgment_packet, load_judgments,
+                               load_reviews, matching_review, packet)
 from trading.analysis.replay import Replay, example_bars
 from trading.history import run
+from trading.workflow import QUESTIONS
+
+
+def test_reviewed_batch_uses_only_matching_judgments_and_explicit_mes_risk(tmp_path):
+    replay = Replay(example_bars()[:172], synthetic=True)
+    q = judgment_packet(replay.snapshot(151))
+    answers = {k: v[0] for k, v in QUESTIONS.items()
+               if k not in ("parent_break", "correction_end", "protection")}
+    item = dict(cursor=151, answers=answers, key=q["key"], reason="Synthetic example")
+    path = tmp_path / "notes.json"
+    path.write_text(json.dumps(dict(dataset=replay.dataset, reviewer="Test",
+                                    disclosure="Artificial answers", reviews=[item])))
+    run(replay, tmp_path / "accepted", path, protection="Signal wick", max_points=3)
+    case, = json.loads((tmp_path / "accepted" / "strategy.json").read_text(encoding="utf8"))
+    assert case["cursor"] == 151 and case["outcome"] == "stop" and case["points"] == -2.25
+    assert case["judgment"]["key"] == item["key"]
+    blocked = run(replay, tmp_path / "refused", path, protection="Signal wick", max_points=2)
+    assert blocked["workflow"]["tracked"] == 0
+    assert blocked["assisted"]["reasons"] == {"One unit exceeds the planned risk limit.": 1}
+    with pytest.raises(ValueError, match="MES"):
+        run(Replay(replay.bars, synthetic=False, instrument="MNQ"), tmp_path / "mnq", path,
+            protection="Signal wick", max_points=3)
+
+
+def test_workflow_questions_stop_at_the_reached_chart_and_match_exact_close(tmp_path):
+    r = Replay(example_bars(), synthetic=True)
+    snap = r.snapshot(151)
+    q = judgment_packet(snap)
+    assert set(q["choices"]) == {"parent_scale", "parent_phase"}
+    assert "five" not in q["evidence"] and "plan" not in json.dumps(q)
+    answers = dict(parent_phase="Early or continuing", parent_scale="Larger")
+    item = dict(cursor=151, answers=answers, key=q["key"], reason="Example parent")
+    bundle = dict(dataset=r.dataset, reviewer="Example", disclosure="Test", reviews=[item])
+    path = tmp_path / "judgments.json"
+    path.write_text(json.dumps(bundle))
+    notes = load_judgments(path, r.dataset)
+    w = assisted(snap, notes, 151)["workflow"]
+    assert w["stage"] == "5m correction" and "plan" not in w
+    assert assisted(r.snapshot(152), notes, 151) is None
+    assert assisted(r.snapshot(151, [13, 21]), notes, 151) is None
+    assert "five" in judgment_packet(snap, answers)["evidence"]
+    answers["protection"] = "Signal wick"
+    path.write_text(json.dumps(bundle))
+    with pytest.raises(ValueError, match="discretionary"):
+        load_judgments(path, r.dataset)
 
 
 def test_questions_ignore_future_bars_outcomes_and_notes(tmp_path):

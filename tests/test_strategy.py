@@ -6,8 +6,9 @@ import pytest
 from trading.analysis.replay import Bar, Replay, STEP, _frame, example_bars
 from trading.history import run, study
 from trading.journal import Journal
-from trading.strategy import (QUESTIONS, _break_reading, _ending, _entry_quality, _move, _trend_bounds, assess,
-                              inspect_setup, parent_audit, provisional_answers, review_focus)
+from trading.workflow import QUESTIONS, evaluate
+from trading.strategy import ( _break_reading, _ending, _entry_quality, _move, _trend_bounds,
+                              inspect_setup, parent_audit, review_focus)
 from trading.web import _report
 
 
@@ -114,22 +115,87 @@ def test_prior_ranges_allow_majority_large_bars_and_invalidations_cancel_setup()
     assert "gap" in inspect_setup(five, thirty)["reason"]
 
 
-def test_confirmation_routes_and_unsupported_combinations():
-    s = Replay(example_bars(), synthetic=True).snapshot(140)["strategy"]
-    assert assess(s, provisional_answers(s))[0] == "Unclear"
-    a = {k: options[0] for k, options in QUESTIONS.items()}
-    a.update(parent_strength="8–10")
-    assert assess(s, a)[0] == "Candidate"
-    a.update(correction_strength="5–7")
-    assert assess(s, a)[0] == "Wait"
-    a.update(correction_end="Confirmed end", form="Complex", entry="Second or class three")
-    assert assess(s, a)[0] == "Unclear"
-    a.update(parent_strength="5–7")
-    assert assess(s, a)[0] == "Candidate"
-    assert assess(s, dict(a, correction_strength="8–10"))[0] == "Reassess"
-    assert assess(s, dict(a, parent_phase="Late"))[0] == "Pass"
-    s["parent"]["defence"] = None
-    assert assess(s, a)[0] == "Unclear"
+def test_workflow_never_reaches_entry_from_unqualified_charts(monkeypatch):
+    import trading.workflow as flow
+    r = Replay(example_bars(), synthetic=True)
+    calls = []
+
+    def trace(*args, **kwargs):
+        calls.append(kwargs.get("through", "trigger"))
+        return inspect_setup(*args, **kwargs)
+
+    monkeypatch.setattr(flow, "inspect_setup", trace)
+    yes = {k: v[0] for k, v in QUESTIONS.items()}
+    for i, reason in [(108, "too weak"), (140, "30m 低1"), (251, "held medium break")]:
+        x = r.snapshot(i)
+        assert x["strategy"]["plan"]
+        calls.clear()
+        w = evaluate(x["five"], x["thirty"], answers=yes, max_points=100)
+        assert reason in w["reason"] and "plan" not in w
+        assert calls == (["parent", "correction"] if i == 251 else ["parent"])
+    with pytest.raises(ValueError):
+        evaluate(x["five"], x["thirty"], answers=dict(yes, parent_strength="8–10"))
+
+
+def test_workflow_reveals_only_reached_stages_and_rechecks_risk():
+    bars = example_bars()
+    x = Replay(bars, synthetic=True).snapshot(151)
+    assert x["workflow"] == Replay(bars[:151], synthetic=True).snapshot(151)["workflow"]
+    assert x["workflow"]["bias"] == "watch"
+    assert x["workflow"]["questions"] == ["parent_phase", "parent_scale"]
+    answers = {}
+    for stage in ["30m parent", "5m correction", "5m entry", "risk"]:
+        w = evaluate(x["five"], x["thirty"], answers=answers)
+        assert w["stage"] == stage and w["status"] == "review" and "plan" not in w
+        answers.update({key: QUESTIONS[key][0] for key in w["questions"]})
+    def check(limit, **changes):
+        return evaluate(x["five"], x["thirty"], answers=dict(answers, **changes), max_points=limit)
+    assert check(None)["plan"]["quantity"] == 0
+    assert check(2)["status"] == "skip"
+    assert check(2.25)["status"] == "candidate"
+    assert check(2.25)["location"]["5m"]["obstacle"] == 6030
+    assert check(2.25, protection="Parent defence")["plan"]["stop"] == 5994.25
+    for k, v in [("parent_phase", "Late"), ("correction_scale", "Equal or larger"),
+                 ("form", "Complex"), ("entry", "Class three"), ("location", "Unsuitable"),
+                 ("signal_quality", "Reject signal"), ("entry_strength", "Weak entry")]:
+        assert "plan" not in check(50, **{k:v})
+    for bad in (True, -1, float("nan"), float("inf"), "1"):
+        with pytest.raises(ValueError):
+            check(bad)
+
+
+def test_simulation_enforces_candidate_and_records_loss_once(tmp_path):
+    r = Replay(example_bars(), synthetic=True)
+    journal = Journal(tmp_path / "s.db")
+    payload = dict(action="simulate", dataset=r.dataset, reason="Synthetic route test",
+                   answers={k:v[0] for k,v in QUESTIONS.items()}, max_points=3, stop=0, side="short")
+    for i in (108, 140, 251):
+        with pytest.raises(ValueError):
+            journal.record(r.snapshot(i), payload, replay=r)
+    journal.record(r.snapshot(151), payload, replay=r)
+    with pytest.raises(ValueError):
+        journal.record(r.snapshot(151), payload, replay=r)
+    entry, = journal.history()["reviews"]
+    case = json.loads(entry["detected"])["simulation"]
+    assert case["entry_cursor"] == 152 and case["fill"] == r.bars[151].open
+    assert case["outcome"] == "stop" and case["points"] == -2.25
+    assert case["plan"]["stop"] == 6016.5
+    mnq = Replay(example_bars(), synthetic=False, instrument="MNQ")
+    with pytest.raises(ValueError, match="MNQ"):
+        journal.record(mnq.snapshot(151), dict(payload, dataset=mnq.dataset), replay=mnq)
+
+
+def test_mirrored_parent_waits_for_first_high_and_protects_above_short():
+    bars = tuple(Bar(b.timestamp, 12000-b.open, 12000-b.low, 12000-b.high, 12000-b.close)
+                 for b in example_bars())
+    r = Replay(bars, synthetic=True)
+    assert "30m 高1" in r.snapshot(140)["workflow"]["reason"]
+    x = r.snapshot(151)
+    w = evaluate(x["five"], x["thirty"], answers={k: v[0] for k, v in QUESTIONS.items()},
+                 max_points=2.25)
+    assert w["bias"] == "short" and w["status"] == "candidate"
+    p = w["plan"]
+    assert p["t2"] < p["t1"] < p["reference"] < p["stop"] == bars[149].high
 
 
 def test_strategy_journal_derives_verdict_and_prices_without_opening_mnq_trade(tmp_path):
@@ -145,7 +211,8 @@ def test_strategy_journal_derives_verdict_and_prices_without_opening_mnq_trade(t
     result = journal.history()
     assert not result["trades"]
     review, = result["reviews"]
-    assert review["issue"] == "Unclear"
+    assert review["issue"] == "wait"
+    assert "plan" not in json.loads(review["detected"])["workflow"]
     assert json.loads(review["detected"])["strategy"]["plan"]["stop"] == 6024
 
 
@@ -156,7 +223,7 @@ def _track(bars, signals, bias="long"):
                  test=dict(time=b.timestamp.isoformat()),
                  plan=dict(stop=98 if bias == "long" else 102, t1=102 if bias == "long" else 98))
             for i, b in enumerate(bars, 1))
-    return study(bars, rows, log.append), [r["study"] for r in log if "study" in r]
+    return study(bars, rows, log.append, diagnostic=True), [r["study"] for r in log if "study" in r]
 
 
 def test_study_waits_for_next_open_and_allows_only_one_fresh_retry():
@@ -169,6 +236,42 @@ def test_study_waits_for_next_open_and_allows_only_one_fresh_retry():
     assert [(c["fill"], c["points"]) for c in cases] == [(100, -3), (101, 1)]
     short, _ = _track(bars, [1], "short")
     assert short[0]["points"] == 2
+
+
+def test_strategy_rechecks_next_open_and_retries_only_fresh_strong_simple_losses():
+    t = example_bars()[0].timestamp
+    bars = [Bar(t+i*STEP, 100, 101, 97, 100) for i in range(7)]
+    bars[1] = replace(bars[1], open=101)
+
+    def simulate(route):
+        rows = [dict(cursor=i+1, workflow=dict(status="candidate", bias="long",
+                     route=route, setup="one", signal=b.timestamp.isoformat(),
+                     plan=dict(stop=98, t1=102, max_points=2))) for i, b in enumerate(bars)]
+        return [(p["cursor"], p["outcome"]) for p in study(bars, rows, None)]
+
+    first = [(1, "skipped_risk"), (2, "stop")]
+    assert simulate("intermediate/complex") == first
+    assert simulate("strong/simple") == first + [(4, "stop")]
+
+
+def test_intermediate_route_needs_actual_end_evidence_and_matching_class():
+    snap = Replay(example_bars(), synthetic=True).snapshot(251)
+    five = snap["five"]
+    answers = {k: v[0] for k, v in QUESTIONS.items()}
+    answers.update(form="Complex", entry="Class three")
+
+    def decide():
+        return evaluate(five, snap["thirty"], answers=answers, max_points=100)
+
+    assert decide()["status"] == "wait"
+    correction = snap["strategy"]["correction"]
+    extreme = next(i for i,b in enumerate(five["bars"]) if b["time"] == correction["end"])
+    # Supply a matching Chapter 9 structure to isolate routing from recognition.
+    five["structure"]["short"]["reversal"] = dict(status="pattern", direction="bullish",
+                                                  extreme=extreme)
+    assert decide()["status"] == "candidate"
+    answers["entry"] = "Class one"
+    assert decide()["status"] == "skip"
 
 
 def test_study_does_not_assign_points_to_ambiguous_or_missing_data():
@@ -192,6 +295,8 @@ def test_scan_matches_replay_after_gap_and_reports_only_matching_dataset(tmp_pat
     report = _report(replay, folder)
     assert len(report["triggers"]) == summary["decisions"]["review"] == 2
     assert sum(summary["provisional"].values()) == 2
+    assert summary["workflow"]["tracked"] == 0 and summary["workflow"]["gross_points"] is None
+    assert json.loads((folder/"strategy.json").read_text()) == []
     assert sum(summary["endings"].values()) == 2
     assert sum(summary["review_focus"].values()) == 2
     assert summary["defences"] == {"inside selection": 2}

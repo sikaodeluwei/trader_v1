@@ -7,6 +7,7 @@ from random import Random
 
 from trading.definitions.momentum import find_unfilled_zones
 from trading.strategy import inspect_setup, parent_audit
+from trading.workflow import evaluate
 from .models import ClosedCandleObservation as Bar, OfflineMarketWindow, StructuralLevel
 from .offline import analyze_market_window
 from .segments import select_canonical_vertices
@@ -129,8 +130,10 @@ class Replay:
             thirty["formations"] = []
             thirty["review"] = []
         five = _frame(prefix, "5m", self.instrument)
+        workflow = evaluate(five, thirty, trend)
+        # Independent raw feature evidence keeps archived chart reviews reproducible.
         setup = inspect_setup(five, thirty, trend)
         return dict(cursor=cursor, total=len(self.bars), dataset=self.dataset,
                     source=self.source, as_of=as_of.isoformat(),
                     instrument=self.instrument, five=five, thirty=thirty,
-                    strategy=setup, parent_audit=parent_audit(thirty, setup))
+                    workflow=workflow, strategy=setup, parent_audit=parent_audit(thirty, setup))

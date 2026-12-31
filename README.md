@@ -34,7 +34,14 @@ See the [supporting lesson review](docs/course-review/strategy-aids.md) for time
 
 ## Replay the instructor's strategy
 
-The [Episodes 278–279 checklist](docs/course-review/strategy-278-279.md) uses completed 30m and 5m bars. Select **Strategy legs** to shade the proposed parent on 30m or the opposing correction on 5m. The purple dashed line shows the move's medium defence when visible. On a trigger the 5m view also marks the signal stop and T1. **Assess setup** records your judgment and reasoning. A candidate never opens a trade. The scores are estimates, and a “Pass” means to skip that setup.
+The [Episodes 278–279 checklist](docs/course-review/strategy-278-279.md) starts on 30m. The strategy panel explains the first blocker at the current close. **Next parent review** moves through the closes requiring judgment in an attached scan. **Review decision** and **Check decision** reveal each stage in order. Blank answers leave questions open. A reviewed parent can still produce no entry. A new close gets a fresh assessment.
+
+1. Define the move. Review its origin, direction, phase, strength estimate, scale, medium defence and first counter-move. Watch ends the decision.
+2. On 5m, check the correction from the turn, its phase, strength, relative scale, defence and evidence of ending. Where confirmation is required, a reviewer cannot supply missing chart evidence.
+3. Check the signal class and shape, the strength of the same-bar engulf or next-bar entry, and location on both charts. The two illustrated combinations and unresolved cases are described in the lesson notes.
+4. Choose signal wick or parent defence and supply a maximum planned risk in points for one unit. T1 is the prior extreme. T2 is a projection. **Save assessment** only records a decision. **Simulate 1 MES and save** explicitly reveals later prices, rechecks risk at the next open and records the outcome in Journal. A gap can exceed planned risk. Unresolved cases stay unpriced. Manual practice is independent.
+
+**Raw features** includes the diagnostic signal tests, unapproved price references and legacy notes. **Strategy legs** shades the chosen legs and marks the reviewed stop and T1 when available. Opening raw features can display diagnostic lines for comparison.
 
 To scan history once and attach the result to the website, use a new private directory for each run. For example in PowerShell
 
@@ -44,13 +51,19 @@ python -m trading.history --mnq-history "private-data/MNQ 09-26.Last.txt" --out 
 python -m trading.web --mnq-history "private-data/MNQ 09-26.Last.txt" --study "$study" --port 8767
 ```
 
-For MES use `--csv private-data/mes.csv` in both commands. **Next trigger** jumps to the next decision without showing its outcome. Restrict it to a parent estimate of at least five with a confirmed medium defence using the checkbox below it. Read the correction panel for an internal break, the medium defence and the next closed bars. Check the signal's overlap, entry body and nearest unbroken level before T1. **Strategy legs** marks that level in amber.
+For MES use `--csv private-data/mes.csv` in both commands. **Next trigger** jumps to the next raw trigger without showing its outcome. Restrict it to a parent estimate of at least five with a confirmed medium defence using the checkbox below it. Read the correction panel for an internal break, the medium defence and the next closed bars. Check the signal's overlap, entry body and nearest unbroken level before T1. **Strategy legs** marks that level in amber.
 
-**Study** reveals later prices. It compares all mechanical triggers with a separate run requiring the same parent checks. Both ignore subjective approvals. They use one hypothetical unit at the following open, signal wick stop and T1, excluding costs. A gap or an ambiguous first hit leaves the result unresolved. These studies are separate from the trade journal. Older study directories need a fresh scan in a new directory to include the correction and entry summaries.
+**Study** reveals later prices. The automatic counts and the results with offline judgments appear separately. The two diagnostic comparisons track unreviewed raw triggers, with and without a minimum parent estimate and defence. Both ignore the strategy verdict. All outcomes exclude costs. Use a new study directory after changing methods.
 
-The directory holds each close in `decisions.jsonl`, tracked cases in `study.json` and `parent-checks.json`, and totals in `summary.json`. Optional local `assessments.json` chart notes can accompany the same dataset. Private files include prices. Keep them outside Git.
+The private directory holds each close in `decisions.jsonl`, qualified simulations in `strategy.json`, raw diagnostic cases in `study.json` and `parent-checks.json`, and totals in `summary.json`. Each row's `workflow` is the automatic decision. Optional `assisted` contains the reviewed decision. The older top-level trigger fields support feature comparisons. Keep private files outside Git.
 
-### Define the parent move
+### Offline strategy judgments
+
+Use `python -m trading.ai_review --csv private-data/mes.csv --study "$study" --workflow --out "$study/open.jsonl"` to export open questions with only the reached charts. For historical MNQ use the same `--mnq-history` argument as in the scan. Each packet has an evidence key, permitted choices and earlier answers. A reviewer may leave answers out. Save a private JSON file with the dataset ID from the summary, reviewer, disclosure and a reviews array. Each review contains cursor, key, answers and reason. Include the earlier answers when continuing a review. Use a separate file for the original trigger notes described below.
+
+Pass `--judgments` and that file to a fresh history run. The website displays matching judgments and the unassisted reason. Only verified matches for the exact dataset, close and automatic move can affect the reviewed reading. The reviewer cannot set prices, grades, protection or size. For a reviewed MES batch simulation, also supply `--protection` with either `"Signal wick"` or `"Parent defence"` and `--max-points` with your planned per-unit limit. Batch results remain in the study directory. MNQ stays review-only.
+
+## Define the parent move
 
 Automatic mode follows the uninterrupted directional swings on 30m and anchors the move at its price extremes. Zoom and the number of candles on screen have no effect on the strategy. Choose **Define trend** to mark a different interval. Click its first and last completed 30m candles, then switch to 5m to inspect the opposing move. The lower wick comes first in a rise, the upper wick first in a decline. If both extremes occur on one candle the interval is ambiguous.
 

@@ -304,8 +304,9 @@ function chart(svg, f, mini=false) {
               line(a,y(m.defence),right,y(m.defence),"#8b50c6","5 3");
           }
         }
-        if(s.plan && frame==="five") {
-          for(const [key,c,level] of [["t1","#00836d",s.plan.t1],["stop","#c34256",s.plan.stop],
+        const plan=activeDecision().plan || ($("diagnostics").open && s.plan);
+        if(plan && frame==="five") {
+          for(const [key,c,level] of [["t1","#00836d",plan.t1],["stop","#c34256",plan.stop],
                 ["level","#a06100",s.quality?.obstacle]]) {
             if(level==null || level<low || level>high) continue;
             line(left,y(level),right,y(level),c,"4 4");
@@ -532,11 +533,73 @@ $("compareOrigin").onclick=()=>{
   $("chart").scrollIntoView({block:"center"});
 };
 
+function savedReading() {
+  const s=data.strategy;
+  return journal.reviews.find(r=>{
+    if(r.dataset!==data.dataset || r.layer!=="strategy" || r.observed_at!==data.as_of) return false;
+    const old=JSON.parse(r.detected);
+    return old.workflow && JSON.stringify(old.strategy.selection)===JSON.stringify(s.selection) &&
+      old.strategy.parent.start===s.parent?.start && old.strategy.parent.end===s.parent?.end &&
+      old.strategy.bias===s.bias;
+  });
+}
+
+function activeDecision() {
+  const saved=savedReading();
+  return saved?JSON.parse(saved.detected).workflow:(data.assisted?.workflow || data.workflow);
+}
+
+function describeDecision(box,w) {
+  box.replaceChildren();
+  for(const [chart,m] of Object.entries(w.steps)) {
+    const move=chart==="30m"?data.strategy.parent:data.strategy.correction;
+    const lines=["Origin "+stamp(m.origin)+" · "+names[m.direction],
+      "Phase "+(m.phase || "unclear")+" · strength "+(m.strength>0?m.strength+"/10 estimate":"ungraded"),
+      "Scale "+(m.scale || "unclear")+" · defence "+valueOfLine(m.defence.level)+" · "+m.defence.state,
+      move?.weaker==null?"No completed MACD comparison":move.weaker.length?"Weaker "+move.weaker.join(", "):"No measured weakening"];
+    if(m.counter_move) lines.push(m.counter_move.label+" · "+(m.counter_move.time?stamp(m.counter_move.time):"waiting"));
+    else {
+      lines.push(pct(move.depth)+" retraced · "+move.turns+" confirmed turns · "+move.ending.evidence);
+      lines.push(m.signal?m.signal.outcome.replaceAll("_"," ")+" · trigger "+price(m.signal.trigger):
+        w.stage==="5m correction"?"Signal not tested":"No qualifying test");
+    }
+    record(box,chart+(chart==="30m"?" parent":" correction"),lines);
+  }
+  if(w.quality) {
+    const q=w.quality, t=w.steps["5m"].signal;
+    record(box,w.route,["Signal "+pct(q.signal_body)+" body · overlap "+(t.overlap==null?"unclear":pct(t.overlap)),
+      (t.same_bar?"Same":"Next")+" bar · entry body "+pct(q.body),
+      w.prior_breaks.length+" earlier directional breaks. Check whether they share a key area.",...q.warnings]);
+    for(const [chart,v] of Object.entries(w.location)) {
+      record(box,chart+" location",["Support "+valueOfLine(v.support)+" · resistance "+valueOfLine(v.resistance),
+        "Obstacle before T1 "+valueOfLine(v.obstacle),v.zones.map(z=>z.kind+" "+price(z.lower)+"–"+price(z.upper)).join(" · ") || "No open imbalances"]);
+    }
+  }
+  if(w.plan) {
+    const p=w.plan;
+    record(box,"Risk · "+p.quantity+" unit",["Close "+price(p.reference)+" · stop "+price(p.stop)+
+      " · risk "+price(p.risk_points)+" pts","T1 "+price(p.t1)+" · "+price(p.reward_risk)+"R · projected T2 "+price(p.t2),
+      "Next open rechecks risk. Stops can gap. Gross points exclude costs."]);
+  }
+}
+
+$("diagnostics").ontoggle=()=>{if(data) draw();};
+
 function strategyReading() {
   const s=data.strategy;
   parentEvidence(s,data.parent_audit);
-  $("route").textContent=[s.bias,s.status].filter(Boolean).join(" · ");
-  $("why").textContent=s.screen || s.reason;
+  const w=activeDecision();
+  $("route").textContent=w.bias+" · "+w.status;
+  $("why").textContent=(data.assisted && !savedReading()?"With offline judgment · ":"")+w.stage+" · "+w.reason;
+  describeDecision($("steps"),w);
+  $("parentNote").hidden=!data.assisted;
+  $("parentNote").open=false;
+  $("parentReading").replaceChildren();
+  if(data.assisted) {
+    const a=data.assisted;
+    record($("parentReading"),a.reviewer,[Object.values(a.answers).join(" · ") || "Unclear",a.reason,
+      "Automatic · "+data.workflow.reason,a.workflow.stage+" · "+a.workflow.reason,a.disclosure]);
+  }
   $("moves").replaceChildren();
   for(const [name,m] of [["30m parent",s.parent],["5m correction",s.correction]]) {
     if(!m) continue;
@@ -565,16 +628,14 @@ function strategyReading() {
   $("levels").hidden=!p;
   if(p) $("levels").textContent=(s.test.same_bar?"Same":"Next")+" bar · trigger "+price(s.test.trigger)+
     " · stop "+price(p.stop)+" · T1 "+price(p.t1)+" ("+price(p.reward_risk)+"R at close) · projected T2 "+price(p.t2);
-  $("assessSetup").hidden=!p || !!monitorTimer;
+  $("assessSetup").hidden=!w.questions.length || !!monitorTimer;
+  $("nextReview").hidden=!data.history_available;
+  $("nextReview").disabled=false;
+  $("nextReview").textContent="Next parent review";
   $("parentFilter").hidden=$("nextTrigger").hidden=$("studyReport").hidden=!data.history_available;
   $("nextTrigger").disabled=false;
   $("nextTrigger").textContent="Next trigger";
-  const saved=journal.reviews.find(r=>{
-    if(r.dataset!==data.dataset || r.layer!=="strategy" || r.observed_at!==data.as_of) return false;
-    const old=JSON.parse(r.detected).strategy;
-    return JSON.stringify(old.selection)===JSON.stringify(s.selection) &&
-      old.parent.start===s.parent?.start && old.parent.end===s.parent?.end && old.bias===s.bias;
-  });
+  const saved=savedReading();
   $("decision").hidden=!saved;
   if(saved) $("decision").textContent=saved.issue+" · "+JSON.parse(saved.detected).explanation;
   $("aiFilter").hidden=!data.has_ai_reviews;
@@ -597,46 +658,81 @@ function strategyReading() {
 
 $("aiPanel").ontoggle=()=>{if($("aiPanel").open) pause();};
 
-$("assessSetup").onclick=()=>run(async()=>{
-  pause();
-  const questions=await request("/questions");
+let questions;
+function formRequest() {
+  return {dataset:data.dataset,cursor:data.cursor,trend:data.strategy.selection,
+    answers:Object.fromEntries(new FormData($("checklist"))),
+    max_points:$("maxPoints").value?Number($("maxPoints").value):null};
+}
+
+function showStage(w,answers) {
+  $("setupTime").textContent=w.stage+" · "+w.reason;
   $("fields").replaceChildren();
-  for(const [key,options] of Object.entries(questions)) {
+  for(const key of w.questions) {
     const label=document.createElement("label"), select=document.createElement("select");
     label.textContent=key.replaceAll("_"," ");
     select.name=key;
     select.add(new Option("Unclear",""));
-    for(const option of options) select.add(new Option(option,option));
+    for(const option of questions[key]) select.add(new Option(option,option));
+    select.value=answers[key] || "";
     label.append(select);
     $("fields").append(label);
   }
-  $("basis").value="";
+  $("budget").hidden=w.stage!=="risk";
+  $("simulate").hidden=data.instrument!=="MES" || w.status!=="candidate" || data.cursor===data.total;
+  describeDecision($("previewResult"),w);
+  $("strategyForm").scrollTop=0;
+}
+
+$("assessSetup").onclick=()=>run(async()=>{
+  pause();
+  questions??=await request("/questions");
+  const saved=savedReading(), old=saved?JSON.parse(saved.detected):null;
+  $("maxPoints").value=old?.workflow.plan?.max_points??"";
+  $("basis").value=old?saved.reason:"";
   $("setupError").textContent="";
-  const s=data.strategy;
-  $("setupTime").textContent=[stamp(data.as_of),s.screen,s.correction.ending.evidence,
-    ...s.quality.warnings].join(" · ");
+  showStage(activeDecision(),old?.answers || data.assisted?.answers || {});
   $("strategyForm").showModal();
 });
 $("dismiss").onclick=()=>$("strategyForm").close();
+$("checklist").oninput=e=>{if(e.target.id!=="basis") $("simulate").hidden=true;};
+$("preview").onclick=()=>run(async()=>{
+  const payload=formRequest();
+  $("setupError").textContent="";
+  try {showStage(await request("/evaluate",payload),payload.answers);}
+  catch(error) {$("setupError").textContent=error.message;}
+});
 $("checklist").onsubmit=e=>{
   e.preventDefault();
-  const answers=Object.fromEntries(new FormData(e.currentTarget));
+  const action=e.submitter===$("simulate")?"simulate":"strategy";
   run(async()=>{
     try {
-      journal=await request("/journal",{action:"strategy",dataset:data.dataset,cursor:data.cursor,
-        trend:data.strategy.selection,answers,reason:$("basis").value});
+      journal=await request("/journal",{...formRequest(),action,reason:$("basis").value});
     } catch(error) {
       $("setupError").textContent=error.message;
       return;
     }
     $("strategyForm").close();
     render();
+    if(action==="simulate") showLog(true);
   });
 };
 
+$("nextReview").onclick=()=>run(async()=>{
+  pause();
+  const next=await request("/next-review?cursor="+data.cursor);
+  if(next==null) {
+    $("nextReview").disabled=true;
+    $("nextReview").textContent="No later parent reviews";
+    return;
+  }
+  $("diagnostics").open=false;
+  await load(next,null);
+});
+
 function listCases(report) {
   const mode=$("caseFilter").value;
-  const outcomes=mode==="cases" || mode==="screened";
+  const outcomes=mode==="cases" || mode==="screened" || mode==="strategy";
   const rows=outcomes?report[mode]:report.triggers.filter(r=>{
     if(mode==="eligible") return r.eligible;
     if(mode==="missing") return r.screen==="Missing parent defence";
@@ -668,7 +764,12 @@ async function showReport() {
   pause();
   const report=await request("/study"), s=report.summary;
   const counts=obj=>Object.entries(obj).map(([k,v])=>v+" "+k.replaceAll("_"," ")).join(" · ");
-  $("totals").textContent=s.instrument+" · "+s.bars+" bars · "+counts(s.decisions);
+  $("totals").textContent=s.instrument+" · "+s.bars+" bars · automatic decisions";
+  $("workflowStats").textContent=s.workflow?counts(s.workflow.decisions)+" · "+s.workflow.tracked+" strategy simulations"+
+    (s.workflow.protection?" · "+s.workflow.protection+" · "+s.workflow.max_points+" pts limit":""):
+    "Archived trigger scan. No strategy decisions recorded.";
+  $("assistedStats").textContent=s.assisted && Object.keys(s.assisted.stages).length?
+    "With offline judgments · "+counts(s.assisted.stages)+" · "+counts(s.assisted.reasons):"";
   const parentStats=rows=>rows.length+" triggers across "+new Set(rows.map(r=>r.setup)).size+" parent moves";
   $("parentCounts").textContent=s.missing_defences?
     "Missing parent defence · "+(counts(s.missing_defences)||"none")+
@@ -687,6 +788,7 @@ async function showReport() {
   const eligible=report.triggers.filter(r=>r.eligible).length;
   $("screenedOutcomes").textContent="Parent estimate ≥5 with defence · "+eligible+" triggers · "+totals(s.parent_checks);
   $("caseFilter").onchange=()=>listCases(report);
+  $("caseFilter").value=s.workflow?"strategy":"cases";
   listCases(report);
   $("report").showModal();
 }
@@ -858,6 +960,7 @@ function showLog(show) {
     else draw();
     return;
   }
+  $("simulations").replaceChildren();
   $("trades").textContent=journal.trades.length?"":"No trades recorded.";
   $("reviews").textContent=journal.reviews.length?"":"No reviews recorded.";
   for(const t of journal.trades) {
@@ -871,10 +974,15 @@ function showLog(show) {
   for(const r of journal.reviews) {
     if(r.layer==="strategy") {
       const result=JSON.parse(r.detected);
+      const sim=result.simulation;
+      if(sim) record($("simulations"),r.source+" · "+sim.bias+" · "+sim.outcome.replaceAll("_"," "),
+        [stamp(r.observed_at)+" · "+sim.route+" · "+sim.attempt,r.reason,
+          "Fill "+valueOfLine(sim.fill)+" · stop "+price(sim.plan.stop)+" · T1 "+price(sim.plan.t1),
+          "Exit "+valueOfLine(sim.exit_price)+" · "+(sim.points==null?"No assigned result":signed(sim.points)+" pts")]);
       const selections=Object.entries(result.answers).filter(([,v])=>v)
         .map(([k,v])=>k.replaceAll("_"," ")+" · "+v);
       const s=result.strategy;
-      record($("reviews"),r.issue+" · "+result.explanation+" · "+r.source,
+      record($("reviews"),(result.workflow?"":"Archived assessment · ")+r.issue+" · "+result.explanation+" · "+r.source,
           [stamp(r.observed_at),(s.selection?"Selected":"Automatic")+" · "+stamp(s.parent.start)+" to "+stamp(s.parent.end),
             r.reason,s.correction?.ending?.evidence,
           ...(s.quality?.warnings || []),...selections].filter(Boolean));
@@ -885,6 +993,7 @@ function showLog(show) {
     record($("reviews"),r.issue+" "+title+" · "+(r.frame==="five"?"5m":"30m")+" · "+r.source,
       ["Bar "+stamp(r.bar_time)+" · Seen at "+stamp(r.observed_at),item?.question,r.reason].filter(Boolean));
   }
+  if(!$("simulations").childElementCount) $("simulations").textContent="No strategy simulations recorded.";
 }
 
 $("market").onclick=()=>showLog(false);
@@ -1010,6 +1119,7 @@ run(async()=>{
     $("parentAudit").open=true;
   }
   await load();
+  if(data && (params.get("parent")==="1" || params.get("ai")==="1")) $("diagnostics").open=true;
   $("onlyAi").checked=!!data?.has_ai_reviews && params.get("ai")==="1";
   if(data && !monitorTimer && Number.isInteger(cursor) && cursor!==data.cursor &&
      cursor>=Number($("seek").min) && cursor<=data.total)

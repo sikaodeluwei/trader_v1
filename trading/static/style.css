@@ -115,6 +115,14 @@ dialog select {margin-top:15px;flex:1;min-width:0}
 #strategyForm,#report {overflow:auto;max-height:90vh}
 #fields label {display:grid;grid-template-columns:2fr 3fr;margin-top:8px}
 #fields select {margin:0;text-transform:none;padding:6px}
+#strategyForm {width:min(550px,95vw)}
+#diagnostics,#parentNote,#budget,#preview,#simulate {margin-top:14px}
+#budget:not([hidden]) {display:grid;gap:6px}
+#maxPoints {max-width:100%;padding:6px}
+#steps .record,#previewResult .record {padding-top:8px;margin-top:8px}
+#previewResult {margin-bottom:12px}
+#steps p,#previewResult p {font-size:13px;line-height:1.45}
+#workflowStats {font-weight:600}
 #setupError {color:var(--down)}
 #report {width:min(650px,95vw)}
 #report a {color:var(--blue);font-weight:600}

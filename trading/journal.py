@@ -5,7 +5,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-from trading.strategy import assess
+from trading.history import study, retry_allowed
+from trading.workflow import evaluate
 
 
 def _context(snapshot):
@@ -57,7 +58,7 @@ class Journal:
             return dict(trades=[dict(r) for r in db.execute("SELECT * FROM trades ORDER BY id DESC")],
                         reviews=[dict(r) for r in db.execute("SELECT * FROM reviews ORDER BY id DESC")])
 
-    def record(self, snapshot, request):
+    def record(self, snapshot, request, *, replay=None):
         action = request.get("action")
         if snapshot["instrument"] != "MES" and action not in ("review", "strategy"):
             raise ValueError("Historical MNQ is for feature reviews only.")
@@ -89,11 +90,43 @@ class Journal:
                         WHERE id=? AND dataset=? AND exit IS NULL AND entry_bar < ?""",
                         (bar, at, price, reason, _context(snapshot), trade, dataset, bar)).rowcount != 1:
                     raise ValueError("Close an open trade on a later bar.")
-            elif action == "strategy":
+            elif action in ("strategy", "simulate"):
                 answers = request.get("answers")
-                verdict, explanation = assess(snapshot["strategy"], answers)
+                if not snapshot["strategy"].get("parent") or not isinstance(answers, dict):
+                    raise ValueError("Select a parent move and assess this close.")
+                decision = evaluate(snapshot["five"], snapshot["thirty"],
+                                    snapshot["strategy"].get("selection"), answers,
+                                    request.get("max_points"))
+                verdict, explanation = decision["status"], decision["reason"]
                 detected = dict(strategy=snapshot["strategy"], answers=answers,
-                                explanation=explanation, cursor=bar)
+                                workflow=decision, explanation=explanation, cursor=bar)
+                if snapshot.get("assisted"):
+                    detected["assisted"] = snapshot["assisted"]
+                if action == "simulate":
+                    if (verdict != "candidate" or replay is None or replay.dataset != dataset
+                            or bar >= len(replay.bars)):
+                        raise ValueError("A qualified MES setup and a later bar are required.")
+                    db.execute("BEGIN IMMEDIATE")
+                    prior = []
+                    for record in db.execute(
+                            "SELECT detected FROM reviews WHERE dataset=? AND layer='strategy'", (dataset,)):
+                        case = json.loads(record["detected"]).get("simulation")
+                        if not case:
+                            continue
+                        if case["end_cursor"] > bar or case["cursor"] >= bar:
+                            raise ValueError("Advance past the previous strategy simulation.")
+                        if case["setup"] == decision["setup"] and "fill" in case:
+                            prior.append(case)
+                    if prior and not (len(prior) == 1 and prior[0]["outcome"] == "stop"
+                                      and retry_allowed(prior[0], decision)):
+                        raise ValueError("This setup has no fresh retry available.")
+                    def readings():
+                        yield dict(cursor=bar, workflow=decision)
+                        for i in range(bar+1, len(replay.bars)+1):
+                            yield dict(cursor=i, workflow={"status": "wait"})
+                    case, = study(replay.bars, readings(), None)
+                    case["attempt"] = "retry" if prior else "first"
+                    detected["simulation"] = case
                 db.execute("""INSERT INTO reviews
                     (dataset,source,observed_at,bar_time,frame,layer,issue,reason,detected)
                     VALUES (?,?,?,?,?,?,?,?,?)""",

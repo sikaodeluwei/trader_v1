@@ -223,8 +223,8 @@ def parent_audit(frame, setup):
                 passes_recent=meets_parent_checks({"parent": recent or parent}))
 
 
-def inspect_setup(five, thirty, selection=None):
-    """Select a provisional parent and isolate its own correction on the lower chart."""
+def inspect_setup(five, thirty, selection=None, *, through="trigger", failed_break=False):
+    """Measure only the requested stage. A full raw scan is for feature review."""
     result = {"status": "watch", "bias": None}
 
     def finish(reason, status="watch"):
@@ -266,6 +266,15 @@ def inspect_setup(five, thirty, selection=None):
         return finish("Fresh parent extreme ends this pullback.", "reset")
     if any((b[other]-origin)*sign < 0 for b in after):
         return finish("Parent origin crossed. Reassess direction.", "reset")
+    if through == "parent":
+        # First opposing break on a completed trend candle. An unfinished
+        # half hour can invalidate the move but cannot confirm this step.
+        chart = thirty["bars"]
+        first = next((chart[i]["time"] for i in range(end+1, len(chart))
+                      if sign*(chart[i][other]-chart[i-1][other]) < 0), None)
+        result.update(counter=first, origin=origin,
+                      breach=_break_reading(bars, pivot, parent["defence"], -sign))
+        return finish("Parent measured.")
     if not after:
         return finish("Waiting for a counter-move after the parent extreme.")
     deepest = min(range(pivot+1, len(bars)), key=lambda i: sign*bars[i][other])
@@ -282,10 +291,12 @@ def inspect_setup(five, thirty, selection=None):
     correction["ending"] = _ending(five, pivot, deepest, sign, defence)
     correction["defence_crossed"] = correction["ending"]["medium"].get("first") is not None
     result["correction"] = correction
-    if parent["defence"] is not None and sign*(price - parent["defence"]) < 0:
+    if not failed_break and parent["defence"] is not None and sign*(price - parent["defence"]) < 0:
         return finish("Parent medium defence crossed. Break validity unresolved.", "reassess")
     if parent["boxed"]:
         return finish("Parent remains inside a range candidate.", "reassess")
+    if through == "correction":
+        return finish("Correction measured.")
     direction = "bullish" if up else "bearish"
     entries = [e for e in five["candle"][-1].get("entries", ())
                if e["direction"] == direction and e["signal"] > pivot]
@@ -356,61 +367,10 @@ def screen(parent, correction):
     return "Review phase, scale and signal"
 
 
-# Values are assessments, never fields the client may use to replace engine prices.
-QUESTIONS = {
-    "parent_strength": ["1–4", "5–7", "8–10"],
-    "correction_strength": ["1–4", "5–7", "8–10"],
-    "parent_phase": ["Early or continuing", "Late"],
-    "parent_scale": ["Larger", "Equal and accepted", "Too small"],
-    "correction_scale": ["Smaller", "Equal or larger"],
-    "parent_defence": ["Intact", "Lost"],
-    "correction_end": ["Late and ending", "Confirmed end", "Still developing"],
-    "form": ["Simple", "Complex"],
-    "entry": ["First or class one", "Second or class three", "Invalid"],
-    "location": ["Suitable", "Unsuitable"],
-}
-
-
-def provisional_answers(setup):
-    """Only the two measured estimates. Do not infer discretionary labels."""
-    answers = dict.fromkeys(QUESTIONS, "")
-    for move in ("parent", "correction"):
-        score = setup[move]["estimate"]
-        if score > 0:
-            answers[move+"_strength"] = "1–4" if score < 5 else "5–7" if score < 8 else "8–10"
-    return answers
-
-
-def assess(setup, answers):
-    """Apply the illustrated routes. Mixed combinations remain undecided."""
-    if setup["status"] != "review" or not isinstance(answers, dict):
-        raise ValueError("Select a strategy review at the current close.")
-    if set(answers) != set(QUESTIONS) or any(
-            value != "" and value not in QUESTIONS[key] for key, value in answers.items()):
-        raise ValueError("Invalid strategy assessment.")
-    exclusions = {"parent_strength": ("1–4", "Parent too weak"),
-                  "parent_phase": ("Late", "Parent too late"),
-                  "parent_scale": ("Too small", "Parent scale too small"),
-                  "correction_scale": ("Equal or larger", "Correction too large"),
-                  "parent_defence": ("Lost", "Parent defence lost"),
-                  "correction_end": ("Still developing", "Correction still developing"),
-                  "entry": ("Invalid", "Entry invalid"),
-                  "location": ("Unsuitable", "Location unsuitable")}
-    for field, (value, reason) in exclusions.items():
-        if answers[field] == value:
-            return "Pass", reason
-    if answers["correction_strength"] == "8–10":
+def diagnostic_screen(setup):
+    """Legacy score-only grouping for archived raw-trigger comparisons."""
+    if 1 <= setup["parent"]["estimate"] <= 4:
+        return "Pass", "Parent too weak"
+    if setup["correction"]["estimate"] >= 8:
         return "Reassess", "Opposing momentum is strong"
-    if not all(answers.values()):
-        return "Unclear", "Incomplete assessment"
-    if setup["parent"]["defence"] is None:
-        return "Unclear", "No confirmed parent medium defence"
-    strong = answers["parent_strength"] == "8–10"
-    if not strong or answers["correction_strength"] == "5–7":
-        if answers["correction_end"] != "Confirmed end":
-            return "Wait", "Confirmation required"
-    if strong and answers["form"] == "Simple" and answers["entry"] == "First or class one":
-        return "Candidate", "Strong parent and simple correction"
-    if not strong and answers["form"] == "Complex" and answers["entry"] == "Second or class three":
-        return "Candidate", "Intermediate parent with confirmation (project interpretation)"
-    return "Unclear", "Mixed combination outside the illustrated routes"
+    return "Unclear", "Incomplete assessment"

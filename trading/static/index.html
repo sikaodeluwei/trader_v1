@@ -89,8 +89,18 @@
       </article>
       <article class="panel" id="strategy">
         <div class="row status"><h2>Strategy</h2><b id="route"></b></div>
-        <small>Episodes 278–279 · Provisional</small>
+        <small>Episodes 278–279 · Closed bars</small>
         <p id="why"></p>
+        <div id="steps"></div>
+        <p id="decision" role="status" hidden></p>
+        <button id="assessSetup" class="primary" hidden>Review decision</button>
+        <button id="nextReview" hidden>Next parent review</button>
+        <details id="parentNote" hidden>
+          <summary>Offline strategy judgment</summary>
+          <div id="parentReading"></div>
+        </details>
+        <details id="diagnostics">
+        <summary>Raw features · independent of strategy</summary>
         <div id="moves"></div>
         <details id="parentAudit" hidden>
           <summary>Why this parent score?</summary>
@@ -98,8 +108,6 @@
           <button id="compareOrigin" hidden>Show 30m move</button>
         </details>
         <p id="levels" hidden></p>
-        <button id="assessSetup" class="primary" hidden>Assess setup</button>
-        <p id="decision" role="status" hidden></p>
         <details id="aiPanel" hidden>
           <summary>Reveal AI review</summary>
           <div id="aiNote"></div>
@@ -108,6 +116,7 @@
         <button id="nextTrigger" hidden>Next trigger</button>
         <label id="parentFilter" hidden><input type="checkbox" id="onlyParent">Only parent score ≥5 with defence</label>
         <label id="aiFilter" hidden><input type="checkbox" id="onlyAi">Only triggers with AI review</label>
+        </details>
         <button id="studyReport" hidden>Study · reveals later outcomes</button>
       </article>
       <article class="panel">
@@ -135,7 +144,7 @@
         <p>E marks a body engulf. A wick break is checked separately. Neither establishes a valid entry.</p>
       </article>
       <article class="panel" id="simulation">
-        <h2>Replay trade</h2>
+        <h2>Manual practice · independent of strategy</h2>
         <p id="position"></p>
         <textarea id="reason" maxlength="500" rows="2" placeholder="Why take this trade?" aria-label="Trade reason"></textarea>
         <div class="actions row"><button id="buy">Long</button><button id="sell">Short</button><button id="close" class="primary" hidden>Close trade</button></div>
@@ -146,7 +155,8 @@
 </section>
 <section id="log" hidden>
   <div class="heading"><h1>Journal</h1><small>Saved locally across replay sessions. Results are gross points per contract.</small></div>
-  <article class="panel"><h2>Replay trades</h2><div id="trades"></div></article>
+  <article class="panel"><h2>Strategy simulations · MES</h2><div id="simulations"></div></article>
+  <article class="panel"><h2>Manual practice</h2><div id="trades"></div></article>
   <article class="panel"><h2>Feature reviews</h2><div id="reviews"></div></article>
 </section>
 <div id="notice" role="status"></div>
@@ -162,19 +172,28 @@
   <div class="actions row"><button id="cancel">Cancel</button><button class="primary" id="save">Save review</button></div>
 </dialog>
 <dialog id="strategyForm">
-  <h2>Assess setup</h2>
+  <h2>Review decision</h2>
   <p id="setupTime"></p>
-  <p>Leave uncertain answers blank. A candidate is for review only.</p>
+  <p>Leave uncertainty blank. Check each stage before moving on.</p>
   <form id="checklist">
     <div id="fields"></div>
+    <label id="budget" hidden>Maximum planned risk · points per unit
+      <input id="maxPoints" type="number" min="0.25" step="0.25" placeholder="Points">
+    </label>
+    <button type="button" id="preview">Check decision</button>
+    <div id="previewResult" role="status"></div>
     <textarea id="basis" required maxlength="500" rows="2" placeholder="What supports your reading?" aria-label="Setup reasoning"></textarea>
     <p id="setupError" role="alert"></p>
     <div class="actions row"><button type="button" id="dismiss">Cancel</button><button class="primary" id="submitSetup">Save assessment</button></div>
+    <button id="simulate" hidden>Simulate 1 MES and save · reveals later prices</button>
   </form>
 </dialog>
 <dialog id="report">
   <div class="row status"><h2>Historical study</h2><button id="dismissReport">Close</button></div>
   <p id="totals"></p>
+  <p id="workflowStats"></p>
+  <p id="assistedStats"></p>
+  <h3>Raw trigger diagnostics</h3>
   <p id="verdicts"></p>
   <p id="parentCounts"></p>
   <p id="endings"></p>
@@ -183,7 +202,8 @@
   <p id="screenedOutcomes"></p>
   <p>One hypothetical unit per tracked signal, next open to signal stop or T1. Unreviewed triggers. Includes no costs. Select a time to replay the decision.</p>
   <div class="row"><label>Show <select id="caseFilter">
-    <option value="cases">All tracked outcomes</option>
+    <option value="strategy">Reviewed strategy simulations</option>
+    <option value="cases">All raw trigger outcomes</option>
     <option value="screened">Filtered outcomes</option>
     <option value="eligible">Parent checks passed</option>
     <option value="missing">Missing parent defence</option>
